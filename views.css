@@ -35,7 +35,10 @@ body:not([data-tab="home"]) .searchwrap,
 /* السطر بتاع الصدقة الجارية بيظهر تحت في كل الصفحات؛ باقي الفوتر (حصن المسلم
    وزرار التصفير) بيفضل على الرئيسية بس، عشان شكلها مايتغيرش. */
 body:not([data-tab="home"]) .foot .fh { display: none; }
-body:not([data-tab="home"]) .foot { margin-top: 34px; padding-top: 0; border-top: 0; }
+/* على الشاشات القصيرة السطر بينزل لآخر الشاشة بدل ما يبقى لازق في الكلام،
+   وتحته مسافة تبعّده عن زرار التثبيت والشريط اللي تحت. */
+body:not([data-tab="home"]) .app { display: flex; flex-direction: column; min-height: calc(100vh - var(--tabbar-h)); }
+body:not([data-tab="home"]) .foot { margin-top: auto; padding: 30px 0 104px; border-top: 0; }
 body:not([data-tab="home"]) .foot .dedication { margin: 0; }
 
 #extra[hidden] { display: none; }
