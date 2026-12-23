@@ -481,7 +481,8 @@
        سعر من عندها، ولو مفيش سعر خالص بتطلب من الزائر يكتبه. */
 
     var ZK_KEY = 'adhkar.zakat.prices';
-    var ZK_GOLD_G = 85;      /* نصاب الدهب: 85 جرام ذهب خالص */
+    var ZK_GOLD_G = 85;      /* نصاب الدهب: 85 جرام عيار 21 على طريقة دار الإفتاء */
+    var ZK_GOLD_KARAT = 21;  /* عيار النصاب عند دار الإفتاء المصرية */
     var ZK_SILVER_G = 595;   /* نصاب الفضة: 595 جرام فضة خالصة */
     var ZK_RATE = 0.025;     /* ربع العشر */
 
@@ -651,14 +652,15 @@
             '<section class="zk-res" id="zk-res" aria-live="polite"></section>' +
 
             '<ul class="zk-notes">' +
-                '<li>الزكاة بتجب لما المال يعدّي النصاب ويحول عليه الحول — سنة قمرية كاملة.</li>' +
+                '<li>الزكاة بتجب لما المال يعدّي النصاب، ويحول عليه الحول (سنة قمرية كاملة)، ويكون فاضل عن حاجتك وحاجة اللي بتصرف عليهم.</li>' +
+                '<li>الرقم اللي فوق تقدير على الأرقام اللي كتبتها، مش حكم نهائي على مالك.</li>' +
                 '<li>اللي عليك من ديون حالّة بيتخصم، واللي لك عند الناس بيتحسب لو متأكد إنه هيرجعلك.</li>' +
                 '<li>الدهب اللي بتتلبس فيه (الحلي) فيه خلاف بين العلماء؛ الحاسبة بتحسبه ضمن مالك.</li>' +
-                '<li>الدهب بيتحسب بالجرام × سعر العيار اللي تختاره؛ والنصاب 85 جرام ذهب خالص.</li>' +
+                '<li>الدهب اللي معاك بيتحسب بسعر العيار اللي تختاره؛ والنصاب على عيار 21 زي دار الإفتاء.</li>' +
             '</ul>' +
             '<p class="zk-foot">سعر الذهب المستخدم هو السعر العالمي، وسعر السوق في مصر بيبقى أعلى منه شوية. لو عايز تحسب على سعر السوق، عدّل السعر بنفسك.</p>' +
             '<p class="zk-foot">دي حاسبة مش فتوى — لو حالتك فيها تفاصيل، اسأل عالم.</p>' +
-            '<p class="zk-foot zk-foot-src">الطريقة: نصاب الدهب 85 جرام، ونصاب الفضة 595 جرام، والمقدار ربع العشر (2.5%) من صافي المال بعد خصم الديون.</p>';
+            '<p class="zk-foot zk-foot-src">الطريقة: النصاب على مذهب دار الإفتاء المصرية — 85 جرام من الدهب عيار 21، يعني 85 × سعر الجرام عيار 24 × 21÷24. ونصاب الفضة 595 جرام. والمقدار ربع العشر (2.5%) من صافي المال بعد خصم الديون.</p>';
     }
 
     function zkPaint() {
@@ -696,7 +698,11 @@
         var resetBtn = el.querySelector('#zk-reset');
         if (resetBtn) resetBtn.hidden = !(zk.edited && zk.prices);
 
-        var goldNisab = goldP > 0 ? ZK_GOLD_G * goldP : 0;
+        /* نصاب الدهب عند دار الإفتاء: 85 جرام عيار 21 = 85 × سعر عيار 24 × 21÷24 */
+        /* بنقرّب سعر الجرام عيار 21 لقرشين الأول، عشان الرقم اللي بيتضرب في 85
+           هو نفسه اللي مكتوب في السطر — الحساب يبقى قابل للمراجعة بالآلة الحاسبة. */
+        var goldG21 = Math.round(goldP * ZK_GOLD_KARAT / 24 * 100) / 100;
+        var goldNisab = goldP > 0 ? ZK_GOLD_G * goldG21 : 0;
         var silverNisab = silverP > 0 ? ZK_SILVER_G * silverP : 0;
         var isSilver = zk.standard === 'silver';
         var nisab = isSilver ? silverNisab : goldNisab;
@@ -704,7 +710,7 @@
         if (nisab > 0) {
             nisabLabel += isSilver
                 ? ' (595 جم فضة × ' + zkMoney(silverP) + ')'
-                : ' (85 جم دهب × ' + zkMoney(goldP) + ')';
+                : ' (85 جم عيار 21 × ' + zkMoney(goldG21) + ')';
         }
 
         var h = '';
@@ -715,8 +721,8 @@
         h += '<div class="zk-line zk-net"><span>صافي المال</span><b>' + zkMoney(net) + '</b></div>';
 
         h += '<div class="zk-seg" role="group" aria-label="النصاب المستخدم">' +
-            '<button type="button" data-zk-nisab="gold" class="' + (isSilver ? '' : 'on') + '">نصاب الدهب</button>' +
-            '<button type="button" data-zk-nisab="silver" class="' + (isSilver ? 'on' : '') + '">نصاب الفضة</button>' +
+            '<button type="button" data-zk-nisab="gold" class="' + (isSilver ? '' : 'on') + '">الدهب · دار الإفتاء</button>' +
+            '<button type="button" data-zk-nisab="silver" class="' + (isSilver ? 'on' : '') + '">الفضة · قول تاني</button>' +
             '</div>';
 
         h += '<div class="zk-line"><span>' + nisabLabel + '</span><b>' + (nisab > 0 ? zkMoney(nisab) : '—') + '</b></div>';
@@ -737,9 +743,18 @@
         /* لو النصاب التاني بيغيّر الإجابة، بنقولها — عشان الفرق بين المذهبين يبان. */
         var other = isSilver ? goldNisab : silverNisab;
         if (other > 0 && (nisab <= 0 || (net >= other) !== due)) {
-            h += '<p class="zk-alt">بنصاب ' + (isSilver ? 'الدهب' : 'الفضة') + ' (' + zkMoney(other) + ' ج.م): ' +
-                (net >= other ? 'الزكاة واجبة' : 'مفيش زكاة') + '.</p>';
+            h += '<p class="zk-alt">' + (isSilver
+                ? 'ونصاب الدهب عند دار الإفتاء (' + zkMoney(other) + ' ج.م): ' + (net >= other ? 'الزكاة واجبة' : 'مفيش زكاة') + '.'
+                : 'ونصاب الفضة (' + zkMoney(other) + ' ج.م) — وهو قول لبعض العلماء، مش قول دار الإفتاء: ' + (net >= other ? 'الزكاة واجبة' : 'مفيش زكاة') + '.') +
+                '</p>';
         }
+
+        var priceLine = 'السعر المستخدم: دهب ' + zkMoney(goldP) + ' ج.م للجرام';
+        if (silverP > 0) priceLine += ' · فضة ' + zkMoney(silverP);
+        priceLine += zk.prices && !zk.edited && zk.prices.updated_at
+            ? ' — اتاخد في ' + zkWhen(zk.prices.updated_at) + ' (القاهرة).'
+            : ' — سعر كتبته إنت.';
+        h += '<p class="zk-price">' + priceLine + '</p>';
 
         box.innerHTML = h;
     }
