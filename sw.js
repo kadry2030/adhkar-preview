@@ -3,7 +3,7 @@
    Bump CACHE_VERSION whenever the files change; old caches are deleted on activate. */
 'use strict';
 
-var CACHE_VERSION = 'v16';
+var CACHE_VERSION = 'v20';
 var CACHE = 'adhkar-almuslim-' + CACHE_VERSION;
 var BASE = self.registration.scope;
 var INDEX = BASE + 'index.html';
@@ -19,6 +19,7 @@ var SHELL = [
     './data.js',
     './tap.wav',
     './done.wav',
+    './cheer.mp3',
     './manifest.webmanifest',
     './icon-192.png',
     './icon-512.png',
@@ -74,6 +75,26 @@ self.addEventListener('fetch', function (event) {
         return;
     }
 
+    /* أسعار الزكاة: الشبكة الأول، والكاش لو النت قطع — عشان السعر يبان طازة،
+       ولو مفيش نت الصفحة تفضل على آخر سعر محفوظ وبتقول تاريخه. */
+    if (url.pathname.indexOf('zakat-prices.json') !== -1) {
+        event.respondWith((async function () {
+            var cache = await caches.open(CACHE);
+            try {
+                var fresh = await fetch(request, { cache: 'no-store' });
+                if (fresh && fresh.ok) {
+                    cache.put(request, fresh.clone());
+                    return fresh;
+                }
+                throw new Error('bad response');
+            } catch (e) {
+                var hit = await cache.match(request, { ignoreSearch: true });
+                return hit || Response.error();
+            }
+        })());
+        return;
+    }
+
     /* Everything else: cache first, refreshed in the background when online. */
     event.respondWith((async function () {
         var cache = await caches.open(CACHE);
@@ -93,4 +114,3 @@ self.addEventListener('fetch', function (event) {
         }
     })());
 });
-
