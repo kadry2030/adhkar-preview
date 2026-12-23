@@ -20,121 +20,9 @@
     var BOOK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3H19v15H6.5A2.5 2.5 0 004 20.5z"/><path d="M8 7h7M8 11h5"/></svg>';
 
     var state = {
-        route: '/', el: null, surah: 0,
-        quranLoading: false, quranFailed: false, quranQueue: [],
+        route: '/', el: null,
         scrollT: null, timer: null, wired: false
     };
-
-    /* ================= القرآن ================= */
-
-    function loadQuran(done) {
-        if (window.QURAN_DATA) return done(true);
-        state.quranQueue.push(done);
-        if (state.quranLoading) return;
-        state.quranLoading = true;
-        var s = document.createElement('script');
-        s.src = 'quran-data.js';
-        s.async = true;
-        s.onload = function () { state.quranLoading = false; flush(true); };
-        s.onerror = function () { state.quranLoading = false; state.quranFailed = true; flush(false); };
-        document.head.appendChild(s);
-    }
-    function flush(ok) {
-        var q = state.quranQueue; state.quranQueue = [];
-        q.forEach(function (f) { try { f(ok); } catch (e) {} });
-    }
-
-    function ayahLabel(n) {
-        if (n === 1) return 'آية واحدة';
-        if (n === 2) return 'آيتان';
-        if (n >= 3 && n <= 10) return n + ' آيات';
-        return n + ' آية';
-    }
-
-    function quranNote() {
-        var d = window.QURAN_DATA || {};
-        return '<p class="qsrc">النص بالرسم العثماني من ' +
-            '<a href="https://alquran.cloud" target="_blank" rel="noopener noreferrer">Al Quran Cloud</a>' +
-            (d.fetched ? ' (نُزّل في ' + esc(d.fetched) + ')' : '') +
-            '، منقول كما هو من المصدر.</p>';
-    }
-
-    function surahListView() {
-        var Q = window.QURAN_DATA;
-        var pos = lsGet('adhkar.quran.pos', null);
-        var html = '<div class="vhead"><h2>القرآن الكريم</h2><span class="vmeta">' + Q.surahs.length + ' سورة</span></div>';
-        if (pos && pos.s && Q.surahs[pos.s - 1]) {
-            var ps = Q.surahs[pos.s - 1];
-            html += '<a class="q-resume" href="#/quran/' + ps.n + '" data-route="/quran/' + ps.n + '">' +
-                '<span class="qr-ico">' + BOOK + '</span>' +
-                '<span class="qr-txt"><span class="qr-k">واصل القراءة</span>' +
-                '<span class="qr-v">سورة ' + esc(ps.name) + ' — الآية ' + (pos.a || 1) + '</span></span>' +
-                '<span class="dots">›</span></a>';
-        }
-        html += '<div class="rows q-list">';
-        Q.surahs.forEach(function (s) {
-            html += '<a class="row" href="#/quran/' + s.n + '" data-route="/quran/' + s.n + '">' +
-                '<span class="num">' + s.n + '</span>' +
-                '<span class="ttl">' + esc(s.name) + '</span>' +
-                '<span class="cnt">' + ayahLabel(s.ayahs.length) + '</span>' +
-                '<span class="dots">›</span></a>';
-        });
-        html += '</div>' + quranNote();
-        return html;
-    }
-
-    function surahView(n) {
-        var Q = window.QURAN_DATA;
-        var s = Q.surahs[n - 1];
-        if (!s) return '<div class="empty">السورة غير موجودة. <a href="#/quran" data-route="/quran">ارجع لقائمة السور</a></div>';
-        var pos = lsGet('adhkar.quran.pos', null);
-        var resume = (pos && pos.s === n && (pos.a || 1) > 1) ? pos.a : 0;
-
-        var body = '';
-        s.ayahs.forEach(function (text, i) {
-            body += '<span class="aya" data-a="' + (i + 1) + '">' + esc(text) +
-                ' <span class="anum">' + ar(i + 1) + '</span> </span>';
-        });
-
-        var prev = Q.surahs[n - 2], next = Q.surahs[n];
-        var nav = '<div class="qnav">' +
-            (prev ? '<a href="#/quran/' + prev.n + '" data-route="/quran/' + prev.n + '"><span class="k">السابقة</span><span class="v">' + esc(prev.name) + '</span></a>' : '<span style="flex:1 1 0"></span>') +
-            (next ? '<a class="next" href="#/quran/' + next.n + '" data-route="/quran/' + next.n + '"><span class="k">التالية</span><span class="v">' + esc(next.name) + '</span></a>' : '<span style="flex:1 1 0"></span>') +
-            '</div>';
-
-        return '<div class="qread">' +
-            '<div class="qbar"><a class="back" href="#/quran" data-route="/quran" aria-label="رجوع لقائمة السور">' + BACK + '</a>' +
-            '<h2>سورة ' + esc(s.name) + '</h2><span class="vmeta">' + ayahLabel(s.ayahs.length) + '</span></div>' +
-            (resume ? '<div class="qjump">واصلت من الآية ' + resume + '<a href="#" data-q="top">ابدأ من أول السورة</a></div>' : '') +
-            (s.basmala ? '<div class="qbasmala">' + esc(s.basmala) + '</div>' : '') +
-            '<p class="qtext">' + body + '</p>' + nav + quranNote() + '</div>';
-    }
-
-    function restoreQuranPosition() {
-        var Q = window.QURAN_DATA;
-        if (!Q || !state.surah) return;
-        var pos = lsGet('adhkar.quran.pos', null);
-        if (!pos || pos.s !== state.surah || (pos.a || 1) < 2) return;
-        var node = state.el && state.el.querySelector('.aya[data-a="' + pos.a + '"]');
-        if (!node) return;
-        var y = node.getBoundingClientRect().top + window.pageYOffset - 96;
-        window.scrollTo(0, Math.max(0, y));
-    }
-
-    function savePosition() {
-        if (state.scrollT) return;
-        state.scrollT = window.setTimeout(function () {
-            state.scrollT = null;
-            if (!state.el || !state.surah) return;
-            var ayas = state.el.querySelectorAll('.aya');
-            for (var i = 0; i < ayas.length; i++) {
-                if (ayas[i].getBoundingClientRect().bottom > 150) {
-                    lsSet('adhkar.quran.pos', { s: state.surah, a: +ayas[i].getAttribute('data-a') });
-                    return;
-                }
-            }
-        }, 450);
-    }
 
     /* ================= المسبحة ================= */
 
@@ -440,45 +328,101 @@
 
     function render(route, el) {
         if (!el) return;
+        if (route !== '/qibla') qbStopCompass();
         state.el = el;
         state.route = route;
         if (state.timer) { window.clearInterval(state.timer); state.timer = null; }
         if (!state.wired) {
             state.wired = true;
             el.addEventListener('click', onClick);
+            el.addEventListener('input', onInput);
+            el.addEventListener('change', onInput);
         }
 
         if (route === '/tasbih') {
-            state.surah = 0;
             el.innerHTML = tasbihView();
             paintTas(false);
             return;
         }
         if (route === '/prayer') {
-            state.surah = 0;
             el.innerHTML = prayerShell();
             renderPrayerBody();
             loadPrayer(false);
             state.timer = window.setInterval(tickPrayer, 1000);
             return;
         }
-
-        var m = route.match(/^\/quran\/(\d+)/);
-        state.surah = m ? parseInt(m[1], 10) : 0;
-        var Q = window.QURAN_DATA;
-        if (!Q) {
-            el.innerHTML = '<div class="vhead"><h2>القرآن الكريم</h2></div><div class="qloading">' +
-                (state.quranFailed ? 'تعذّر تحميل نص القرآن. اتأكد من الاتصال وحاول تاني.' : 'جارٍ تحميل المصحف…') + '</div>';
-            if (!state.quranFailed) loadQuran(function (ok) { if (ok) render(state.route, state.el); });
+        if (route === '/qibla') {
+            qb.note = '';
+            el.innerHTML = qbView();
             return;
         }
-        el.innerHTML = state.surah ? surahView(state.surah) : surahListView();
-        if (state.surah) window.setTimeout(restoreQuranPosition, 30);
+        if (route === '/zakat') {
+            el.innerHTML = zkView();
+            zk.edited = false;
+            zk.goldBase = '';
+            zk.silverBase = '';
+            zkPrefill();
+            zkPaint();
+            if (!zk.loaded) {
+                zkLoadPrices(function () {
+                    if (state.route !== '/zakat') return;
+                    zkPrefill();
+                    zkPaint();
+                });
+            }
+            return;
+        }
+
+        el.innerHTML = '';
+    }
+
+    /* أي كتابة في الحاسبة بتحسب من جديد على طول — مفيش زرار «احسب». */
+    function onInput(e) {
+        if (state.route !== '/zakat' || !state.el) return;
+        var g = state.el.querySelector('#zk-gold');
+        var s = state.el.querySelector('#zk-silver');
+        if (g && s) zk.edited = (g.value.trim() !== zk.goldBase) || (s.value.trim() !== zk.silverBase);
+        zkPaint();
     }
 
     function onClick(e) {
         var t = e.target;
         if (!t.closest) return;
+
+        var nis = t.closest('[data-zk-nisab]');
+        if (nis) {
+            e.preventDefault(); e.stopPropagation();
+            zk.standard = nis.getAttribute('data-zk-nisab') === 'silver' ? 'silver' : 'gold';
+            zkPaint();
+            return;
+        }
+
+        if (t.closest('#qb-locate')) { e.preventDefault(); e.stopPropagation(); qbLocate(); return; }
+        if (t.closest('#qb-city-go')) { e.preventDefault(); e.stopPropagation(); qbCityGo(); return; }
+        if (t.closest('#qb-coord-go')) { e.preventDefault(); e.stopPropagation(); qbCoordGo(); return; }
+        if (t.closest('#qb-live')) { e.preventDefault(); e.stopPropagation(); qbStartCompass(); return; }
+        if (t.closest('#qb-change')) {
+            e.preventDefault(); e.stopPropagation();
+            try { window.localStorage.removeItem('adhkar.place'); } catch (err) {}
+            qb.note = '';
+            qbRender();
+            return;
+        }
+
+        if (t.closest('#zk-reset')) {
+            e.preventDefault(); e.stopPropagation();
+            zk.edited = false;
+            var gEl = state.el.querySelector('#zk-gold');
+            var sEl = state.el.querySelector('#zk-silver');
+            if (zk.prices && gEl && sEl) {
+                gEl.value = Number(zk.prices.gold.egp_per_g).toFixed(2);
+                sEl.value = Number(zk.prices.silver.egp_per_g).toFixed(2);
+                zk.goldBase = gEl.value;
+                zk.silverBase = sEl.value;
+            }
+            zkPaint();
+            return;
+        }
 
         var tap = t.closest('#tas-btn');
         if (tap) { e.preventDefault(); e.stopPropagation(); tasTap(); return; }
@@ -520,16 +464,6 @@
             return;
         }
 
-        var top = t.closest('[data-q="top"]');
-        if (top) {
-            e.preventDefault(); e.stopPropagation();
-            if (state.surah) lsSet('adhkar.quran.pos', { s: state.surah, a: 1 });
-            var jump = state.el.querySelector('.qjump');
-            if (jump) jump.remove();
-            window.scrollTo(0, 0);
-            return;
-        }
-
         var refresh = t.closest('[data-pray="refresh"]');
         if (refresh) {
             e.preventDefault(); e.stopPropagation();
@@ -540,16 +474,557 @@
         }
     }
 
-    if (window.addEventListener) {
-        window.addEventListener('scroll', function () {
-            if (/^\/quran\/\d+/.test(state.route)) savePosition();
-        }, { passive: true });
+    /* ================= حاسبة الزكاة ================= */
+    /* الأسعار بتيجي من zakat-prices.json: جوب في جيت هَب بيحدّثه كل يوم من السعر
+       العالمي للدهب والفضة (دولار للأونصة) + سعر الدولار مقابل الجنيه. الصفحة
+       بتقرا الملف، ولو النت قطع بتيجي آخر سعر محفوظ وبتقول تاريخه — ومابتخمّنش
+       سعر من عندها، ولو مفيش سعر خالص بتطلب من الزائر يكتبه. */
+
+    var ZK_KEY = 'adhkar.zakat.prices';
+    var ZK_GOLD_G = 85;      /* نصاب الدهب: 85 جرام ذهب خالص */
+    var ZK_SILVER_G = 595;   /* نصاب الفضة: 595 جرام فضة خالصة */
+    var ZK_RATE = 0.025;     /* ربع العشر */
+
+    var zk = {
+        prices: null,        /* آخر ملف أسعار اتقرا (من النت أو من آخر مرة) */
+        loaded: false,
+        edited: false,       /* الزائر كتب سعر بنفسه */
+        goldBase: '',
+        silverBase: '',
+        standard: 'gold'     /* النصاب اللي بيتحسب بيه الحكم */
+    };
+
+    function zkNum(v) {
+        if (v == null) return 0;
+        var s = String(v).trim()
+            .replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+            .replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); })
+            .replace(/[,٬\s]/g, '');
+        if (!s) return 0;
+        var n = parseFloat(s);
+        return isFinite(n) && n > 0 ? n : 0;
+    }
+
+    function zkMoney(n) {
+        var r = Math.round((n || 0) * 100) / 100;
+        try {
+            return r.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        } catch (e) {
+            return String(r);
+        }
+    }
+
+    /* التاريخ اللي السعر اتاخد فيه — بتوقيت القاهرة. */
+    function zkWhen(iso) {
+        var d = new Date(iso);
+        if (!iso || !isFinite(d.getTime())) return '';
+        try {
+            return new Intl.DateTimeFormat('ar-EG', {
+                day: 'numeric', month: 'long', year: 'numeric',
+                hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo'
+            }).format(d);
+        } catch (e) {
+            return d.toISOString().slice(0, 16).replace('T', ' ');
+        }
+    }
+
+    /* التاريخ لوحده، من غير ساعة — لسعر الزائر اللي كتبه بنفسه. */
+    function zkDay(iso) {
+        var d = new Date(iso);
+        if (!isFinite(d.getTime())) return '';
+        try {
+            return new Intl.DateTimeFormat('ar-EG', {
+                day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo'
+            }).format(d);
+        } catch (e) {
+            return d.toISOString().slice(0, 10);
+        }
+    }
+
+    function zkAgeHours(iso) {
+        var d = new Date(iso);
+        if (!isFinite(d.getTime())) return 0;
+        return (Date.now() - d.getTime()) / 3600000;
+    }
+
+    function zkLoadPrices(done) {
+        var saved = lsGet(ZK_KEY, null);
+        if (saved && saved.gold && saved.silver) zk.prices = saved;
+        var finish = function () { zk.loaded = true; if (done) done(); };
+        var xhr = new XMLHttpRequest();
+        /* ?_= بتكسر الكاش عشان السعر يبان طازة مش نسخة قديمة */
+        xhr.open('GET', 'zakat-prices.json?_=' + Date.now(), true);
+        xhr.timeout = 8000;
+        xhr.onload = function () {
+            try {
+                var d = JSON.parse(xhr.responseText);
+                if (d && d.gold && d.silver && d.gold.egp_per_g > 0 && d.silver.egp_per_g > 0) {
+                    zk.prices = d;
+                    lsSet(ZK_KEY, d);
+                }
+            } catch (e) {}
+            finish();
+        };
+        xhr.onerror = xhr.ontimeout = finish;
+        try { xhr.send(); } catch (e) { finish(); }
+    }
+
+    /* السعر اللي في الخانات: السعر العالمي، إلا لو الزائر كتب سعره. */
+    function zkPrefill() {
+        var el = state.el;
+        if (!el || state.route !== '/zakat' || !zk.prices) return;
+        var g = el.querySelector('#zk-gold');
+        var s = el.querySelector('#zk-silver');
+        if (!g || !s) return;
+        if (!g.value) g.value = Number(zk.prices.gold.egp_per_g).toFixed(2);
+        if (!s.value) s.value = Number(zk.prices.silver.egp_per_g).toFixed(2);
+        if (!zk.edited) {
+            zk.goldBase = g.value;
+            zk.silverBase = s.value;
+        }
+    }
+
+    function zkPriceSource() {
+        if (!zk.prices) return 'مفيش سعر متاح دلوقتي — اكتب سعر الجرام بنفسك.';
+        var p = zk.prices;
+        var src = [];
+        if (p.gold && p.gold.source) src.push(p.gold.source);
+        if (p.fx && p.fx.source) src.push(p.fx.source);
+        if (zk.edited) {
+            return 'السعر اللي كتبته إنت (مش السعر العالمي) — النهاردة ' + zkDay(new Date().toISOString()) + '.';
+        }
+        var line = 'السعر العالمي — اتاخد في ' + zkWhen(p.updated_at) + ' (القاهرة)' +
+            (src.length ? ' من ' + src.join(' و ') : '') + '.';
+        if (zkAgeHours(p.updated_at) > 48) {
+            line += ' السعر ده قديم — راجعه قبل ما تعتمد على الحساب.';
+        }
+        return line;
+    }
+
+    function zkView() {
+        var money = '<span class="zk-u">ج.م</span>';
+        function field(id, label, ph) {
+            return '<div class="zk-row"><label for="' + id + '">' + label + '</label>' +
+                '<span class="zk-in"><input id="' + id + '" class="zk-num" type="text" inputmode="decimal" ' +
+                'autocomplete="off" spellcheck="false" placeholder="' + (ph || '0') + '">' + money + '</span></div>';
+        }
+        return '<div class="vhead"><h2>حاسبة الزكاة</h2></div>' +
+            '<p class="zk-intro">اكتب اللي معاك واللي عليك، والحاسبة تجيب النصاب وتطلع الزكاة — وكل رقم باين إزاي اتحسب.</p>' +
+
+            '<section class="zk-card">' +
+                '<h3 class="zk-h">سعر الذهب والفضة</h3>' +
+                '<div class="zk-row"><label for="zk-gold">سعر جرام الذهب عيار 24</label>' +
+                    '<span class="zk-in"><input id="zk-gold" class="zk-num" type="text" inputmode="decimal" autocomplete="off" placeholder="0">' + money + '</span></div>' +
+                '<div class="zk-row"><label for="zk-silver">سعر جرام الفضة</label>' +
+                    '<span class="zk-in"><input id="zk-silver" class="zk-num" type="text" inputmode="decimal" autocomplete="off" placeholder="0">' + money + '</span></div>' +
+                '<p class="zk-src" id="zk-prices-src"></p>' +
+                '<button type="button" class="zk-link" id="zk-reset" hidden>رجّع السعر العالمي</button>' +
+            '</section>' +
+
+            '<section class="zk-card">' +
+                '<h3 class="zk-h">اللي معاك</h3>' +
+                field('zk-cash', 'كاش في اليد') +
+                field('zk-bank', 'فلوس في البنك') +
+                '<div class="zk-row"><label for="zk-gold-g">الدهب (جرام)</label>' +
+                    '<span class="zk-in"><input id="zk-gold-g" class="zk-num zk-num-sm" type="text" inputmode="decimal" autocomplete="off" placeholder="0">' +
+                    '<select id="zk-karat" class="zk-sel" aria-label="عيار الدهب">' +
+                        '<option value="24">عيار 24</option>' +
+                        '<option value="21" selected>عيار 21</option>' +
+                        '<option value="18">عيار 18</option>' +
+                    '</select></span></div>' +
+                '<p class="zk-calc" id="zk-gold-val"></p>' +
+                field('zk-gold-v', 'أو قيمة الدهب') +
+                '<div class="zk-row"><label for="zk-silver-g">الفضة (جرام)</label>' +
+                    '<span class="zk-in"><input id="zk-silver-g" class="zk-num" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></span></div>' +
+                '<p class="zk-calc" id="zk-silver-val"></p>' +
+                field('zk-silver-v', 'أو قيمة الفضة') +
+                field('zk-shares', 'أسهم واستثمارات') +
+                field('zk-goods', 'بضاعة للتجارة') +
+                field('zk-due-in', 'فلوس لك عند الناس') +
+            '</section>' +
+
+            '<section class="zk-card">' +
+                '<h3 class="zk-h">اللي عليك</h3>' +
+                field('zk-debt', 'ديون عليك (حالّة)') +
+            '</section>' +
+
+            '<section class="zk-res" id="zk-res" aria-live="polite"></section>' +
+
+            '<ul class="zk-notes">' +
+                '<li>الزكاة بتجب لما المال يعدّي النصاب ويحول عليه الحول — سنة قمرية كاملة.</li>' +
+                '<li>اللي عليك من ديون حالّة بيتخصم، واللي لك عند الناس بيتحسب لو متأكد إنه هيرجعلك.</li>' +
+                '<li>الدهب اللي بتتلبس فيه (الحلي) فيه خلاف بين العلماء؛ الحاسبة بتحسبه ضمن مالك.</li>' +
+                '<li>الدهب بيتحسب بالجرام × سعر العيار اللي تختاره؛ والنصاب 85 جرام ذهب خالص.</li>' +
+            '</ul>' +
+            '<p class="zk-foot">سعر الذهب المستخدم هو السعر العالمي، وسعر السوق في مصر بيبقى أعلى منه شوية. لو عايز تحسب على سعر السوق، عدّل السعر بنفسك.</p>' +
+            '<p class="zk-foot">دي حاسبة مش فتوى — لو حالتك فيها تفاصيل، اسأل عالم.</p>' +
+            '<p class="zk-foot zk-foot-src">الطريقة: نصاب الدهب 85 جرام، ونصاب الفضة 595 جرام، والمقدار ربع العشر (2.5%) من صافي المال بعد خصم الديون.</p>';
+    }
+
+    function zkPaint() {
+        var el = state.el;
+        if (!el || state.route !== '/zakat') return;
+        var box = el.querySelector('#zk-res');
+        if (!box) return;
+        function val(id) { var n = el.querySelector('#' + id); return n ? zkNum(n.value) : 0; }
+
+        var goldP = val('zk-gold');
+        var silverP = val('zk-silver');
+        var karatEl = el.querySelector('#zk-karat');
+        var karat = karatEl ? (parseInt(karatEl.value, 10) || 24) : 24;
+        var goldG = val('zk-gold-g');
+        var silverG = val('zk-silver-g');
+
+        var goldFromG = goldG * goldP * karat / 24;
+        var silverFromG = silverG * silverP;
+        var goldV = goldFromG + val('zk-gold-v');
+        var silverV = silverFromG + val('zk-silver-v');
+
+        var assets = val('zk-cash') + val('zk-bank') + goldV + silverV +
+            val('zk-shares') + val('zk-goods') + val('zk-due-in');
+        var debts = val('zk-debt');
+        var net = assets - debts;
+        if (net < 0) net = 0;
+
+        var gLine = el.querySelector('#zk-gold-val');
+        if (gLine) gLine.textContent = goldFromG > 0 ? '= ' + zkMoney(goldFromG) + ' ج.م' : '';
+        var sLine = el.querySelector('#zk-silver-val');
+        if (sLine) sLine.textContent = silverFromG > 0 ? '= ' + zkMoney(silverFromG) + ' ج.م' : '';
+
+        var srcEl = el.querySelector('#zk-prices-src');
+        if (srcEl) srcEl.textContent = zkPriceSource();
+        var resetBtn = el.querySelector('#zk-reset');
+        if (resetBtn) resetBtn.hidden = !(zk.edited && zk.prices);
+
+        var goldNisab = goldP > 0 ? ZK_GOLD_G * goldP : 0;
+        var silverNisab = silverP > 0 ? ZK_SILVER_G * silverP : 0;
+        var isSilver = zk.standard === 'silver';
+        var nisab = isSilver ? silverNisab : goldNisab;
+        var nisabLabel = 'النصاب';
+        if (nisab > 0) {
+            nisabLabel += isSilver
+                ? ' (595 جم فضة × ' + zkMoney(silverP) + ')'
+                : ' (85 جم دهب × ' + zkMoney(goldP) + ')';
+        }
+
+        var h = '';
+        if (debts > 0) {
+            h += '<div class="zk-line"><span>إجمالي اللي معاك</span><b>' + zkMoney(assets) + '</b></div>';
+            h += '<div class="zk-line"><span>اللي عليك</span><b><span dir="ltr">\u2212' + zkMoney(debts) + '</span></b></div>';
+        }
+        h += '<div class="zk-line zk-net"><span>صافي المال</span><b>' + zkMoney(net) + '</b></div>';
+
+        h += '<div class="zk-seg" role="group" aria-label="النصاب المستخدم">' +
+            '<button type="button" data-zk-nisab="gold" class="' + (isSilver ? '' : 'on') + '">نصاب الدهب</button>' +
+            '<button type="button" data-zk-nisab="silver" class="' + (isSilver ? 'on' : '') + '">نصاب الفضة</button>' +
+            '</div>';
+
+        h += '<div class="zk-line"><span>' + nisabLabel + '</span><b>' + (nisab > 0 ? zkMoney(nisab) : '—') + '</b></div>';
+        h += '<div class="zk-line"><span>النسبة</span><b>2.5%</b></div>';
+
+        var due = nisab > 0 && net >= nisab;
+        if (nisab <= 0) {
+            h += '<div class="zk-out none"><span class="k">النتيجة</span><span class="v">محتاجين السعر</span>' +
+                '<span class="d">اكتب سعر جرام ' + (isSilver ? 'الفضة' : 'الدهب') + ' فوق عشان نعرف النصاب.</span></div>';
+        } else if (due) {
+            h += '<div class="zk-out"><span class="k">الزكاة المستحقة</span><span class="v">' + zkMoney(net * ZK_RATE) + ' ج.م</span>' +
+                '<span class="d">' + zkMoney(net) + ' × 2.5% — صافي مالك عدّى النصاب.</span></div>';
+        } else {
+            h += '<div class="zk-out none"><span class="k">النتيجة</span><span class="v">مفيش زكاة</span>' +
+                '<span class="d">صافي مالك أقل من النصاب بـ ' + zkMoney(nisab - net) + ' ج.م.</span></div>';
+        }
+
+        /* لو النصاب التاني بيغيّر الإجابة، بنقولها — عشان الفرق بين المذهبين يبان. */
+        var other = isSilver ? goldNisab : silverNisab;
+        if (other > 0 && (nisab <= 0 || (net >= other) !== due)) {
+            h += '<p class="zk-alt">بنصاب ' + (isSilver ? 'الدهب' : 'الفضة') + ' (' + zkMoney(other) + ' ج.م): ' +
+                (net >= other ? 'الزكاة واجبة' : 'مفيش زكاة') + '.</p>';
+        }
+
+        box.innerHTML = h;
+    }
+
+    /* ================= اتجاه القبلة ================= */
+    /* اتجاه القبلة بيتحسب من إحداثيات المكان اللي إنت فيه للكعبة (21.4225N,
+       39.8262E) — مفيش زاوية محفوظة لأي مدينة. الموقع بيتاخد من المتصفح، ولو
+       الزائر رفض أو المتصفح ماعندوش GPS بيختار مدينته أو يكتب إحداثياتها. */
+
+    var KAABA = { lat: 21.4225, lon: 39.8262 };
+    var PLACE_KEY = 'adhkar.place';
+
+    var CITIES = [
+        ['الإسكندرية', 31.2001, 29.9187],
+        ['القاهرة', 30.0444, 31.2357],
+        ['الجيزة', 30.0131, 31.2089],
+        ['طنطا', 30.7865, 31.0004],
+        ['المنصورة', 31.0409, 31.3785],
+        ['بورسعيد', 31.2653, 32.3019],
+        ['أسيوط', 27.1809, 31.1837],
+        ['الأقصر', 25.6872, 32.6396],
+        ['أسوان', 24.0889, 32.8998],
+        ['الغردقة', 27.2579, 33.8116],
+        ['شرم الشيخ', 27.9158, 34.33],
+        ['مرسى مطروح', 31.3543, 27.2373],
+        ['مكة المكرمة', 21.4225, 39.8262],
+        ['المدينة المنورة', 24.4672, 39.6111],
+        ['جدة', 21.4858, 39.1925],
+        ['الرياض', 24.7136, 46.6753],
+        ['دبي', 25.2048, 55.2708],
+        ['الدوحة', 25.2854, 51.531],
+        ['الكويت', 29.3759, 47.9774],
+        ['عمّان', 31.9539, 35.9106],
+        ['بيروت', 33.8938, 35.5018],
+        ['لندن', 51.5074, -0.1278],
+        ['باريس', 48.8566, 2.3522],
+        ['برلين', 52.52, 13.405],
+        ['نيويورك', 40.7128, -74.006],
+        ['تورونتو', 43.6532, -79.3832]
+    ];
+
+    var qb = { heading: null, live: false, onOrient: null, timer: null, note: '' };
+
+    function qbPlace() {
+        var p = lsGet(PLACE_KEY, null);
+        if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') return null;
+        if (!isFinite(p.lat) || !isFinite(p.lon)) return null;
+        return p;
+    }
+
+    function qbSavePlace(lat, lon, name) {
+        var p = { lat: lat, lon: lon, name: name || '', at: Date.now() };
+        lsSet(PLACE_KEY, p);
+        qb.heading = null;
+        qb.live = false;
+        return p;
+    }
+
+    /* زاوية القبلة من الشمال (بالدرجات، في اتجاه عقارب الساعة). */
+    function qbBearing(lat, lon) {
+        var d = Math.PI / 180;
+        var p1 = lat * d, p2 = KAABA.lat * d, dl = (KAABA.lon - lon) * d;
+        var y = Math.sin(dl) * Math.cos(p2);
+        var x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+        var b = Math.atan2(y, x) / d;
+        return (b + 360) % 360;
+    }
+
+    function qbDistance(lat, lon) {
+        var d = Math.PI / 180, R = 6371;
+        var dp = (KAABA.lat - lat) * d, dl = (KAABA.lon - lon) * d;
+        var a = Math.sin(dp / 2) * Math.sin(dp / 2) +
+            Math.cos(lat * d) * Math.cos(KAABA.lat * d) * Math.sin(dl / 2) * Math.sin(dl / 2);
+        return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    }
+
+    function qbDirName(deg) {
+        var names = ['الشمال', 'شمال شرق', 'الشرق', 'جنوب شرق', 'الجنوب', 'جنوب غرب', 'الغرب', 'شمال غرب'];
+        return names[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+    }
+
+    function qbTicks() {
+        var out = '';
+        for (var a = 0; a < 360; a += 15) {
+            var major = a % 90 === 0;
+            var inner = major ? 88 : 95;
+            out += '<line x1="130" y1="26" x2="130" y2="' + inner + '" transform="rotate(' + a + ' 130 130)" class="' +
+                (major ? 'qb-tk-major' : 'qb-tk') + '"></line>';
+        }
+        return out;
+    }
+
+    /* البوصلة: الورد (الشرطات والاتجاهات) بيلف مع الموبايل، والسهم بيفضل على زاوية القبلة. */
+    function qbDial(bearing) {
+        return '<svg class="qb-svg" viewBox="0 0 260 260" role="img" aria-label="بوصلة اتجاه القبلة">' +
+            '<g id="qb-rose">' +
+            '<circle cx="130" cy="130" r="104" class="qb-ring"></circle>' +
+            qbTicks() +
+            '<text x="130" y="20" class="qb-lbl qb-lbl-n">ش</text>' +
+            '<text x="243" y="130" class="qb-lbl">ق</text>' +
+            '<text x="130" y="246" class="qb-lbl">ج</text>' +
+            '<text x="17" y="130" class="qb-lbl">غ</text>' +
+            '</g>' +
+            '<g id="qb-needle" transform="rotate(' + bearing.toFixed(1) + ' 130 130)">' +
+            '<path d="M130 26 L138 112 L130 104 L122 112 Z" class="qb-arrow"></path>' +
+            '</g>' +
+            '<circle cx="130" cy="130" r="5.5" class="qb-hub"></circle>' +
+            '</svg>';
+    }
+
+    function qbView() {
+        var p = qbPlace();
+        var head = '<div class="vhead"><h2>اتجاه القبلة</h2>' +
+            (p && p.name ? '<span class="vmeta">' + esc(p.name) + '</span>' : '') + '</div>';
+
+        if (!p) {
+            return head +
+                '<section class="zk-card qb-ask">' +
+                    '<p class="qb-ask-txt">محتاجين مكانك عشان نطلع اتجاه القبلة منه — من غير مكان مفيش زاوية.</p>' +
+                    '<button type="button" class="qb-btn" id="qb-locate">استخدم موقعي</button>' +
+                    '<p class="zk-src" id="qb-note"></p>' +
+                    '<div class="qb-alt">' +
+                        '<label class="qb-alt-lbl" for="qb-city">أو اختار مدينتك</label>' +
+                        '<div class="qb-alt-row">' +
+                            '<select id="qb-city" class="zk-sel qb-city">' +
+                                CITIES.map(function (c, i) { return '<option value="' + i + '">' + esc(c[0]) + '</option>'; }).join('') +
+                            '</select>' +
+                            '<button type="button" class="qb-btn qb-btn-sm" id="qb-city-go">استخدمها</button>' +
+                        '</div>' +
+                        '<p class="qb-alt-lbl">أو اكتب إحداثياتك</p>' +
+                        '<div class="qb-alt-row">' +
+                            '<input id="qb-lat" class="zk-num qb-coord" type="text" inputmode="decimal" autocomplete="off" placeholder="خط العرض">' +
+                            '<input id="qb-lon" class="zk-num qb-coord" type="text" inputmode="decimal" autocomplete="off" placeholder="خط الطول">' +
+                            '<button type="button" class="qb-btn qb-btn-sm" id="qb-coord-go">تمام</button>' +
+                        '</div>' +
+                        '<p class="zk-src">الإحداثيات زي ما بتظهر في خرائط جوجل: مثال 31.20 و29.92.</p>' +
+                    '</div>' +
+                '</section>' +
+                '<p class="zk-foot">القبلة بتتحسب رياضياً للكعبة، وبتتأكد من اتجاه المسجد اللي إنت فيه لو قريب.</p>';
+        }
+
+        var bearing = qbBearing(p.lat, p.lon);
+        var dist = qbDistance(p.lat, p.lon);
+        return head +
+            '<div class="qb-wrap">' +
+                '<div class="qb-dial">' + qbDial(bearing) + '</div>' +
+                '<p class="qb-deg"><b>' + Math.round(bearing) + '°</b> من الشمال</p>' +
+                '<p class="qb-sub">القبلة في اتجاه <b>' + qbDirName(bearing) + '</b> · المسافة لمكة ' + Math.round(dist).toLocaleString('en-US') + ' كم</p>' +
+                '<div class="qb-actions">' +
+                    '<button type="button" class="qb-btn qb-btn-sm" id="qb-live">شغّل البوصلة</button>' +
+                    '<button type="button" class="qb-btn qb-btn-sm qb-btn-ghost" id="qb-change">تغيير المكان</button>' +
+                '</div>' +
+                '<p class="zk-src" id="qb-note"></p>' +
+            '</div>' +
+            '<p class="zk-foot">الزاوية دي محسوبة لمكانك من الشمال الحقيقي. بوصلة الموبايل بتتأثر بالمعادن والمغناطيس، فلو الرقم بيتحرك لوحده اعتمد على الزاوية المكتوبة.</p>' +
+            '<p class="zk-foot zk-foot-src">الحساب: زاوية الدائرة العظمى من إحداثياتك للكعبة (21.4225 شمالاً، 39.8262 شرقاً).</p>';
+    }
+
+    /* إعادة رسم الشاشة بعد ما المكان يتغير. */
+    function qbRender() {
+        if (state.route !== '/qibla' || !state.el) return;
+        qbStopCompass();
+        state.el.innerHTML = qbView();
+        var note = state.el.querySelector('#qb-note');
+        if (note && qb.note) note.textContent = qb.note;
+    }
+
+    function qbNote(msg) {
+        var n = state.el && state.el.querySelector('#qb-note');
+        if (n) n.textContent = msg || '';
+        qb.note = msg || '';
+    }
+
+    function qbLocate() {
+        if (!navigator.geolocation) {
+            qbNote('المتصفح مابيدعمش تحديد الموقع — اختار مدينتك من تحت.');
+            return;
+        }
+        qbNote('بندوّر على موقعك…');
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            var c = pos.coords;
+            qbSavePlace(c.latitude, c.longitude, 'موقعك الحالي');
+            qb.note = '';
+            qbRender();
+        }, function (err) {
+            var msg = 'مش عارفين نحدد موقعك دلوقتي.';
+            if (err && err.code === 1) msg = 'المتصفح رفض الإذن بالموقع — اختار مدينتك من تحت.';
+            else if (err && err.code === 2) msg = 'الموقع مش متاح دلوقتي — اختار مدينتك من تحت.';
+            else if (err && err.code === 3) msg = 'تحديد الموقع أخد وقت طويل — جرّب تاني أو اختار مدينتك.';
+            qbNote(msg);
+        }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
+    }
+
+    function qbCityGo() {
+        var sel = state.el.querySelector('#qb-city');
+        if (!sel) return;
+        var c = CITIES[parseInt(sel.value, 10)] || CITIES[0];
+        qbSavePlace(c[1], c[2], c[0]);
+        qb.note = '';
+        qbRender();
+    }
+
+    function qbCoordGo() {
+        var la = state.el.querySelector('#qb-lat');
+        var lo = state.el.querySelector('#qb-lon');
+        var lat = zkNum(la ? la.value : '');
+        var lonRaw = lo ? String(lo.value).trim() : '';
+        var neg = /^-/.test(lonRaw);
+        var lon = zkNum(lonRaw);
+        if (!lat || lat > 90) { qbNote('خط العرض لازم يكون رقم بين 0 و90.'); return; }
+        if (!lon || lon > 180) { qbNote('خط الطول لازم يكون رقم بين 0 و180.'); return; }
+        qbSavePlace(lat, neg ? -lon : lon, 'إحداثياتك');
+        qb.note = '';
+        qbRender();
+    }
+
+    function qbStopCompass() {
+        if (qb.onOrient) {
+            window.removeEventListener('deviceorientationabsolute', qb.onOrient, true);
+            window.removeEventListener('deviceorientation', qb.onOrient, true);
+            qb.onOrient = null;
+        }
+        if (qb.timer) { window.clearTimeout(qb.timer); qb.timer = null; }
+        qb.live = false;
+        qb.heading = null;
+    }
+
+    function qbSetNeedle() {
+        var p = qbPlace();
+        if (!p || !state.el) return;
+        var bearing = qbBearing(p.lat, p.lon);
+        var rose = state.el.querySelector('#qb-rose');
+        var needle = state.el.querySelector('#qb-needle');
+        if (needle) needle.setAttribute('transform', 'rotate(' + bearing.toFixed(1) + ' 130 130)');
+        if (rose) {
+            var rot = qb.live && qb.heading != null ? -qb.heading : 0;
+            rose.setAttribute('transform', 'rotate(' + rot.toFixed(1) + ' 130 130)');
+        }
+    }
+
+    function qbStartCompass() {
+        var btn = state.el && state.el.querySelector('#qb-live');
+        function listen() {
+            if (qb.onOrient) return;
+            qb.onOrient = function (e) {
+                var h = null;
+                if (typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading)) {
+                    h = e.webkitCompassHeading;
+                } else if (e.absolute && typeof e.alpha === 'number' && isFinite(e.alpha)) {
+                    h = (360 - e.alpha) % 360;
+                }
+                if (h == null) return;
+                qb.heading = h;
+                qb.live = true;
+                qbSetNeedle();
+                if (btn) btn.textContent = 'البوصلة شغالة';
+                qbNote('لفّ الموبايل على المستوى لحد ما سهم القبلة يطلع فوق.');
+            };
+            window.addEventListener('deviceorientationabsolute', qb.onOrient, true);
+            window.addEventListener('deviceorientation', qb.onOrient, true);
+            qb.timer = window.setTimeout(function () {
+                qb.timer = null;
+                if (qb.heading == null) {
+                    qbNote('مفيش بوصلة في الجهاز أو مفيش إذن ليها — الزاوية المكتوبة فوق هي المرجع.');
+                }
+            }, 1500);
+        }
+        if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+            window.DeviceOrientationEvent.requestPermission().then(function (res) {
+                if (res === 'granted') listen();
+                else qbNote('مفيش إذن للبوصلة — الزاوية المكتوبة فوق هي المرجع.');
+            })['catch'](function () {
+                qbNote('مفيش إذن للبوصلة — الزاوية المكتوبة فوق هي المرجع.');
+            });
+        } else if (window.DeviceOrientationEvent) {
+            listen();
+        } else {
+            qbNote('الجهاز مافيهوش بوصلة — الزاوية المكتوبة فوق هي المرجع.');
+        }
     }
 
     window.AdhkarExtras = {
         render: render,
         isExtra: function (route) {
-            return route === '/quran' || route === '/tasbih' || route === '/prayer' || /^\/quran\/\d+/.test(route);
+            return route === '/tasbih' || route === '/prayer' || route === '/zakat' || route === '/qibla';
         }
     };
 })();
