@@ -1,0 +1,20 @@
+{
+  "updated_at": "2026-12-23T19:25:38Z",
+  "gold": {
+    "usd_per_oz": 3605.780029,
+    "egp_per_g": 6240.05,
+    "source": "api.gold-api.com",
+    "quoted_at": "2026-12-23T19:25:38Z"
+  },
+  "silver": {
+    "usd_per_oz": 41.668999,
+    "egp_per_g": 72.11,
+    "source": "api.gold-api.com",
+    "quoted_at": "2026-12-23T19:25:38Z"
+  },
+  "fx": {
+    "usd_egp": 53.82674,
+    "source": "open.er-api.com",
+    "quoted_at": "2026-12-23T00:02:31Z"
+  }
+}
