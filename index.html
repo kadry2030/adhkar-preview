@@ -2,6 +2,14 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<!-- Google Analytics 4 (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-R3HZDLZLJ0"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-R3HZDLZLJ0');
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#faf7f3">
 <title>أذكار المسلم — أذكار وأدعية</title>
@@ -55,8 +63,25 @@
     });
 
     if ('serviceWorker' in navigator) {
+        /* هل الصفحة دي كانت متحكّم فيها بـ service worker قديم؟ أول زيارة لأ، فمش بنعمل reload. */
+        var hadSW = !!navigator.serviceWorker.controller;
+        var reloaded = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+            /* نسخة جديدة خدت السيطرة: reload مرة واحدة بس، وبفاصل زمني عشان مايحصلش loop. */
+            if (!hadSW || reloaded) return;
+            var last = 0;
+            try { last = +(sessionStorage.getItem('adhkar.sw.reload') || 0); } catch (e) {}
+            if (Date.now() - last < 20000) return;
+            reloaded = true;
+            try { sessionStorage.setItem('adhkar.sw.reload', String(Date.now())); } catch (e) {}
+            location.reload();
+        });
         window.addEventListener('load', function () {
-            navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+            /* updateViaCache: none — عشان المتصفح مايستخدمش كاش الـ HTTP لملف sw.js،
+               والتحديث يوصل أول ما ننشر بدل ما يستنى انتهاء الـ max-age. */
+            navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
+                .then(function (reg) { if (reg && reg.update) { reg.update().catch(function () {}); } })
+                .catch(function () {});
         });
     }
 })();
