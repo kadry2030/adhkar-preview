@@ -137,6 +137,30 @@
         return !!(window.navigator && window.navigator.standalone === true);
     }
 
+    /* ---------------- analytics (GA4) ----------------
+       gtag() is declared inline in index.html. If it is missing (offline, blocked by an
+       extension) the event is dropped quietly: analytics must never break the app. */
+    function gaEvent(name, params) {
+        try {
+            var payload = {};
+            for (var k in (params || {})) {
+                if (Object.prototype.hasOwnProperty.call(params, k)) payload[k] = params[k];
+            }
+            if (typeof window.gtag === 'function') {
+                window.gtag('event', name, payload);
+            } else {
+                window.dataLayer = window.dataLayer || [];
+                payload.event = name;
+                window.dataLayer.push(payload);
+            }
+        } catch (e) {}
+    }
+
+    /* 'standalone' = opened from the installed app, 'browser' = a normal tab. */
+    function appMode() {
+        return isStandalone() ? 'standalone' : 'browser';
+    }
+
     /* '' = not an iPhone/iPad; 'safari' = Safari (Add to Home Screen works);
        'other' = Chrome, Firefox or an in-app browser on iOS. */
     function iosBrowser() {
@@ -158,9 +182,16 @@
             installPrompt = null;
             installInstalled = true;
             writeInstallPref({ hideUntil: Date.now() + INSTALLED_MS });
+            gaEvent('pwa_install', {});
             installChanged();
         });
     }
+
+    /* One marker per app open, so the reports can separate the installed app from the browser. */
+    (function trackAppOpen() {
+        var mode = appMode();
+        gaEvent(mode === 'standalone' ? 'app_open_standalone' : 'app_open_browser', { app_mode: mode });
+    })();
 
     /* ---------------- app ---------------- */
     function createApp(root, options) {
@@ -179,7 +210,7 @@
         function readSaved() {
             var raw = null;
             try { raw = store.get(); } catch (e) { raw = null; }
-            var s = { v: 1, day: today(), counts: {}, favs: {}, theme: null, sound: true };
+            var s = { v: 1, day: today(), counts: {}, favs: {}, celebrated: {}, theme: null, sound: true };
             if (raw) {
                 try {
                     var p = JSON.parse(raw);
@@ -189,6 +220,7 @@
                         s.day = p.day || s.day;
                         s.theme = (p.theme === 'dark' || p.theme === 'light') ? p.theme : null;
                         s.sound = (p.sound === true || p.sound === false) ? p.sound : true;
+                        s.celebrated = (p.celebrated && typeof p.celebrated === 'object') ? p.celebrated : {};
                     }
                 } catch (e) {}
             }
@@ -198,7 +230,7 @@
 
         function persist() {
             saved.day = today();
-            try { store.set(JSON.stringify({ v: 1, day: saved.day, counts: saved.counts, favs: saved.favs, theme: saved.theme || null, sound: saved.sound !== false })); } catch (e) {}
+            try { store.set(JSON.stringify({ v: 1, day: saved.day, counts: saved.counts, favs: saved.favs, celebrated: saved.celebrated || {}, theme: saved.theme || null, sound: saved.sound !== false })); } catch (e) {}
         }
 
         /* ---------- index for search ---------- */
@@ -220,14 +252,16 @@
         }
 
         function tabOf(route) {
-            if (route === '/quran' || route.indexOf('/quran/') === 0) return 'quran';
             if (route === '/tasbih') return 'tasbih';
             if (route === '/prayer') return 'prayer';
+            if (route === '/zakat') return 'zakat';
+            if (route === '/qibla') return 'qibla';
             return 'home';
         }
 
         function navigate(route, push) {
             state.route = route;
+            trackRoute(route);
             if (useHash && push !== false) {
                 if (parseHash() !== route) window.location.hash = route;
             }
@@ -239,7 +273,37 @@
         function onHashChange() {
             if (!useHash) return;
             var r = parseHash();
-            if (r !== state.route) { state.route = r; render(); }
+            if (r !== state.route) { state.route = r; render(); trackRoute(r); }
+        }
+
+        /* ---------- analytics: one page_view per route ----------
+           The app is a single page, so gtag's own page_view only ever reports the landing
+           URL. Every chapter (and the new tabs) sends its own page_view with the chapter
+           name as the page title, which puts chapters straight into the standard Pages
+           report without any custom-dimension setup. */
+        var trackedRoute = null;
+        function routeTitle(route) {
+            var m = route.match(/^\/c\/(\d+)/);
+            if (m && byId[m[1]]) return byId[m[1]].title + ' — أذكار المسلم';
+            if (route === '/favs') return 'المفضلة — أذكار المسلم';
+            if (route === '/tasbih') return 'المسبحة — أذكار المسلم';
+            if (route === '/prayer') return 'مواقيت الصلاة — أذكار المسلم';
+            if (route === '/zakat') return 'حاسبة الزكاة — أذكار المسلم';
+            if (route === '/qibla') return 'اتجاه القبلة — أذكار المسلم';
+            return 'أذكار المسلم — أذكار وأدعية';
+        }
+        function trackRoute(route) {
+            if (!useHash) return; /* a copy mounted in a host page must not report */
+            if (route === trackedRoute) return;
+            trackedRoute = route;
+            /* Deep links to a single dhikr (#/c/27/3) count as a view of their chapter,
+               so the chapter numbers are not split over every item. */
+            var cm = route.match(/^\/c\/(\d+)/);
+            var path = cm ? '/c/' + cm[1] : route;
+            gaEvent('page_view', {
+                page_location: (window.location.origin || 'https://azkarak.com') + path,
+                page_title: routeTitle(route)
+            });
         }
 
         /* ---------- counts ---------- */
@@ -303,9 +367,25 @@
             var el = root.querySelector('.card[data-key="' + k + '"]');
             if (el) updateCard(el, ch, n, max);
             updateChapterBar();
-            playSound(finished ? 'done' : 'tap');
+            var chObj = null;
+            var chapterFinished = false;
+            if (finished) {
+                try {
+                    chObj = byId[String(ch)];
+                    chapterFinished = !!(chObj && chapterDone(chObj) && saved.celebrated[ch] !== today());
+                } catch (e) { chapterFinished = false; }
+            }
+            if (!chapterFinished) playSound(finished ? 'done' : 'tap');
             if (finished) {
                 try { window.dispatchEvent(new CustomEvent('adhkar:dhikr-done')); } catch (e) {}
+                if (chapterFinished) {
+                    try {
+                        saved.celebrated[ch] = today();
+                        persist();
+                        celebrate(chObj);
+                    } catch (e) {}
+                    playCheer();
+                }
             }
         }
 
@@ -348,6 +428,115 @@
             bar.style.width = Math.round((done / c.items.length) * 100) + '%';
             var label = root.querySelector('.chapter-meta');
             if (label) label.textContent = c.items.length + ' ذكرًا · أتممت ' + done;
+        }
+
+        /* ---------- احتفال إتمام القسم ---------- */
+        /* بيطلع مرة واحدة بس في اليوم لكل قسم، ولما آخر ذكر فيه يتم بالفعل. */
+        function chapterDone(c) {
+            if (!c || !c.items || !c.items.length) return false;
+            for (var i = 0; i < c.items.length; i++) {
+                if (getCount(c.id, c.items[i].n) < c.items[i].count) return false;
+            }
+            return true;
+        }
+
+        var cheerTimer = null;
+        var cheerReturnFocus = null;
+        var CHEER_CHECK = '<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
+
+        function cheerEl() {
+            return root.querySelector('.cheer-wrap');
+        }
+
+        function closeCheer() {
+            var wrap = cheerEl();
+            if (cheerTimer) { clearTimeout(cheerTimer); cheerTimer = null; }
+            if (!wrap) return;
+            if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+            if (cheerReturnFocus && cheerReturnFocus.focus) {
+                try { cheerReturnFocus.focus(); } catch (e) {}
+            }
+            cheerReturnFocus = null;
+        }
+
+        /* صوت الاحتفال: ملف التصفيق cheer.mp3 جنب باقي الأصوات، وبيحترم زرار الصوت. */
+        var cheerAudio = null;
+
+        function playCheer() {
+            if (!soundOn) return;
+            try {
+                if (!cheerAudio) {
+                    cheerAudio = new Audio('cheer.mp3');
+                    cheerAudio.preload = 'auto';
+                    cheerAudio.volume = 0.55;
+                }
+                if (cheerAudio.currentTime > 0) cheerAudio.currentTime = 0;
+                var p = cheerAudio.play();
+                if (p && p.catch) p.catch(function () {});
+            } catch (e) {}
+        }
+
+        /* ستايل الاحتفال بيسافر مع الجافاسكريبت نفسه، عشان لو نسخة الـ CSS القديمة
+           لسه في الكاش عند الزائر، الشاشة تطلع شكلها صح برضه. */
+        var CHEER_CSS = [
+            '/* ---------- احتفال إتمام القسم ---------- */',
+            '.cheer-wrap { position: fixed; inset: 0; z-index: 60; padding: 24px; display: flex; align-items: center; justify-content: center; pointer-events: none; }',
+            '.cheer-scrim { position: absolute; inset: 0; background: rgba(14, 11, 12, .16); animation: cheer-fade .25s ease-out; }',
+            '.cheer-card { position: relative; z-index: 1; pointer-events: auto; width: 100%; max-width: 320px; overflow: hidden; padding: 24px 20px 18px; text-align: center; background: var(--card); color: var(--ink); border: 1px solid var(--hair); border-radius: 26px; box-shadow: 0 18px 50px rgba(20, 16, 18, .34); animation: cheer-in .42s cubic-bezier(.2, .9, .25, 1.15); }',
+            '@keyframes cheer-fade { from { opacity: 0; } to { opacity: 1; } }',
+            '@keyframes cheer-in { from { transform: translateY(16px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }',
+            '.cheer-badge { position: relative; width: 70px; height: 70px; margin: 4px auto 14px; border-radius: 50%; background: var(--teal-soft); color: var(--teal); display: flex; align-items: center; justify-content: center; }',
+            '.cheer-badge::after { content: \'\'; position: absolute; inset: -6px; border-radius: 50%; border: 1.5px solid var(--teal); opacity: 0; animation: cheer-ring 1.5s ease-out .1s 2; }',
+            '@keyframes cheer-ring { 0% { transform: scale(.86); opacity: .55; } 100% { transform: scale(1.32); opacity: 0; } }',
+            '.cheer-card h2 { margin: 0 0 6px; font-size: 23px; line-height: 1.35; letter-spacing: -.01em; }',
+            '.cheer-line { margin: 0 0 18px; color: var(--ink-2); font-size: 15px; line-height: 1.7; }',
+            '.cheer-line strong { color: var(--ink); font-weight: 700; }',
+            '.cheer-ok { width: 100%; min-height: 48px; border: 0; border-radius: 14px; background: #3d7a6c; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }',
+            '.cheer-ok:active { transform: scale(.985); }',
+            '.cheer-ok:focus { outline: none; }',
+            '.cheer-ok:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }',
+            '[data-theme="dark"] .cheer-ok { background: #8ed3bf; color: #06231c; }',
+            '.cheer-confetti { position: absolute; inset: 0; overflow: hidden; z-index: 2; pointer-events: none; }',
+            '.cheer-confetti span { position: absolute; top: -16px; left: var(--l, 50%); width: var(--w, 8px); height: var(--h, 10px); background: var(--c, var(--teal)); border-radius: 2px; opacity: 0; animation: cheer-fall var(--t, 2.6s) cubic-bezier(.25, .6, .4, 1) var(--d, 0ms) forwards; }',
+            '@keyframes cheer-fall { 0% { transform: translate3d(0, -20px, 0) rotate(0deg); opacity: 0; } 6% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate3d(var(--dx, 0px), 104vh, 0) rotate(var(--rot, 540deg)); opacity: 0; } }',
+            '@media (prefers-reduced-motion: reduce) { .cheer-card, .cheer-scrim { animation: none; } .cheer-badge::after { animation: none; } .cheer-confetti { display: none; } }'
+        ].join('\n');
+
+        function cheerStyles() {
+            if (document.getElementById('cheer-style')) return;
+            var st = document.createElement('style');
+            st.id = 'cheer-style';
+            st.textContent = CHEER_CSS;
+            (document.head || document.documentElement).appendChild(st);
+        }
+
+        function celebrate(c) {
+            if (!c || cheerEl()) return;
+            cheerStyles();
+            cheerReturnFocus = document.activeElement;
+            var COLORS = ['var(--teal)', 'var(--gold)', '#e07a5f', '#7fa9d8'];
+            var pieces = '';
+            for (var i = 0; i < 44; i++) {
+                pieces += '<span style="--l:' + ((i * 37) % 100) + '%;' +
+                    '--w:' + (6 + (i % 4) * 2) + 'px;--h:' + (9 + (i % 3) * 3) + 'px;' +
+                    '--t:' + (2200 + (i * 61) % 1500) + 'ms;--d:' + ((i * 43) % 1000) + 'ms;' +
+                    '--dx:' + ((i % 2 ? 1 : -1) * (14 + (i * 29) % 58)) + 'px;' +
+                    '--rot:' + (240 + (i * 53) % 720) + 'deg;' +
+                    '--c:' + COLORS[i % 4] + (i % 3 === 0 ? ';border-radius:50%' : '') + '"></span>';
+            }
+            var wrap = document.createElement('div');
+            wrap.className = 'cheer-wrap';
+            wrap.innerHTML =
+                '<div class="cheer-scrim" aria-hidden="true"></div>' +
+                '<div class="cheer-card" role="status" aria-live="polite">' +
+                    '<div class="cheer-badge" aria-hidden="true">' + CHEER_CHECK + '</div>' +
+                    '<h2 id="cheer-title">ألف مبروك</h2>' +
+                    '<p id="cheer-line" class="cheer-line">لقد أتممت <strong>' + escapeHtml(c.title) + '</strong></p>' +
+                    '<button class="cheer-ok" type="button" data-cheer="close">تم</button>' +
+                '</div>' +
+                '<div class="cheer-confetti" aria-hidden="true">' + pieces + '</div>';
+            root.appendChild(wrap);
+            cheerTimer = setTimeout(closeCheer, 12000);
         }
 
         /* ---------- install button ---------- */
@@ -614,7 +803,7 @@
         }
 
         function onDocKey(e) {
-            if (e.key === 'Escape' || e.key === 'Esc') { closeSheet(); closeNotify(); }
+            if (e.key === 'Escape' || e.key === 'Esc') { closeCheer(); closeSheet(); closeNotify(); }
         }
 
         /* ---------- views ---------- */
@@ -785,9 +974,11 @@
         }
 
         var TAB_HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>';
-        var TAB_BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M19 18v3H6.5A2.5 2.5 0 0 1 4 18.5"/></svg>';
         var TAB_BEADS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="3.8" r="1.5"/><circle cx="17.8" cy="6.2" r="1.5"/><circle cx="20.2" cy="12" r="1.5"/><circle cx="17.8" cy="17.8" r="1.5"/><circle cx="12" cy="20.2" r="1.5"/><circle cx="6.2" cy="17.8" r="1.5"/><circle cx="3.8" cy="12" r="1.5"/><circle cx="6.2" cy="6.2" r="1.5"/></svg>';
         var TAB_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+
+        var TAB_QIBLA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M15.6 8.4l-1.9 5.3-5.3 1.9 1.9-5.3z"/></svg>';
+        var TAB_ZAKAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8 7.5h8"/><path d="M8.2 12h.01M12 12h.01M15.8 12h.01M8.2 15.6h.01M12 15.6h.01M15.8 15.6h.01"/></svg>';
 
         /* ---------- shell ---------- */
         function shell() {
@@ -811,9 +1002,10 @@
                 '</footer></div>' +
                 '<nav class="tabbar" aria-label="أقسام الموقع">' +
                     '<a class="tab" data-tab="home" href="#/" data-route="/"><span class="tab-ico">' + TAB_HOME + '</span>الرئيسية</a>' +
-                    '<a class="tab" data-tab="quran" href="#/quran" data-route="/quran"><span class="tab-ico">' + TAB_BOOK + '</span>القرآن</a>' +
                     '<a class="tab" data-tab="tasbih" href="#/tasbih" data-route="/tasbih"><span class="tab-ico">' + TAB_BEADS + '</span>المسبحة</a>' +
                     '<a class="tab" data-tab="prayer" href="#/prayer" data-route="/prayer"><span class="tab-ico">' + TAB_CLOCK + '</span>المواقيت</a>' +
+                    '<a class="tab" data-tab="qibla" href="#/qibla" data-route="/qibla"><span class="tab-ico">' + TAB_QIBLA + '</span>القبلة</a>' +
+                    '<a class="tab" data-tab="zakat" href="#/zakat" data-route="/zakat"><span class="tab-ico">' + TAB_ZAKAT + '</span>الزكاة</a>' +
                 '</nav>' +
                 '<div class="installbar" hidden>' +
                     '<div class="install-box">' +
@@ -921,6 +1113,12 @@
             if (t.closest && (t.closest('.sheet-close') || t.closest('.sheet-bd'))) {
                 e.preventDefault();
                 closeSheet();
+                return;
+            }
+
+            if (t.closest && t.closest('[data-cheer]')) {
+                e.preventDefault();
+                closeCheer();
                 return;
             }
 
@@ -1055,12 +1253,17 @@
             window.addEventListener('scroll', onScroll, { passive: true });
             if (useHash) window.addEventListener('hashchange', onHashChange);
             if (useHash && window.location.hash) { state.route = parseHash(); render(); }
+            /* The landing page is already counted by gtag's own page_view; only a deep
+               link into a chapter or a tab needs a page_view of its own here. */
+            if (state.route === '/') trackedRoute = '/';
+            else trackRoute(state.route);
         }
 
         function unmount() {
             var i = installWatchers.indexOf(updateInstall);
             if (i > -1) installWatchers.splice(i, 1);
             document.removeEventListener('keydown', onDocKey);
+            closeCheer();
             closeSheet();
             document.body.classList.remove('install-on');
             root.removeEventListener('click', onClick);
@@ -1109,4 +1312,3 @@
         }
     }
 })();
-
