@@ -994,11 +994,13 @@
                 '<button class="search-clear" type="button" aria-label="مسح البحث" hidden>×</button></div>' +
                 '<main id="view"></main>' +
                 '<main id="extra" hidden></main>' +
-                '<footer class="foot">النصوص من كتاب <strong>حصن المسلم</strong> للشيخ سعيد بن علي بن وهف القحطاني، من موقع ' +
-                '<a href="https://www.hisnmuslim.com" target="_blank" rel="noopener noreferrer">hisnmuslim.com</a>.<br>' +
-                'العدّادات محفوظة في متصفحك فقط، ولا تُرسل إلى أي مكان. لا إعلانات ولا تتبّع.' +
+                /* السطر بتاع الصدقة الجارية بيظهر في كل الصفحات، وباقي الفوتر على الرئيسية بس
+                   (views.css بيخفيه برّه الرئيسية بالكلاس fh). */
+                '<footer class="foot"><span class="fh">النصوص من كتاب <strong>حصن المسلم</strong> للشيخ سعيد بن علي بن وهف القحطاني، من موقع ' +
+                '<a href="https://www.hisnmuslim.com" target="_blank" rel="noopener noreferrer">hisnmuslim.com</a>.</span><br class="fh">' +
+                '<span class="fh">العدّادات محفوظة في متصفحك فقط، ولا تُرسل إلى أي مكان. لا إعلانات ولا تتبّع.</span>' +
                 '<p class="dedication">صدقة جارية باسم المرحوم قدري صبحي سليمان</p>' +
-                '<br><button class="resetall" type="button">تصفير عدّادات اليوم</button>' +
+                '<br class="fh"><button class="resetall fh" type="button">تصفير عدّادات اليوم</button>' +
                 '</footer></div>' +
                 '<nav class="tabbar" aria-label="أقسام الموقع">' +
                     '<a class="tab" data-tab="home" href="#/" data-route="/"><span class="tab-ico">' + TAB_HOME + '</span>الرئيسية</a>' +
