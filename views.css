@@ -165,3 +165,128 @@ body:not([data-tab="home"]) .foot { display: none; }
 @media (prefers-reduced-motion: reduce) {
     .tas-btn svg.ring .val { transition: none; }
 }
+
+/* ---------- حاسبة الزكاة ---------- */
+.zk-intro { margin: 0 2px 14px; color: var(--ink-2); font-size: 13.5px; line-height: 1.75; }
+
+.zk-card {
+    background: var(--card); border: 1px solid var(--hair); border-radius: 16px;
+    padding: 2px 14px 12px; margin: 0 0 12px;
+}
+.zk-h { margin: 12px 0 4px; font-size: 13.5px; font-weight: 700; color: var(--teal); }
+
+.zk-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--hair); }
+.zk-h + .zk-row { border-top: 0; }
+.zk-row > label { flex: 1 1 auto; min-width: 0; font-size: 14.5px; }
+.zk-in { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
+
+.zk-num {
+    width: 118px; padding: 8px 10px; font: inherit; font-size: 15px;
+    text-align: left; font-variant-numeric: tabular-nums;
+    color: var(--ink); background: var(--app-bg);
+    border: 1px solid var(--hair); border-radius: 10px;
+    -moz-appearance: textfield;
+}
+.zk-num::-webkit-outer-spin-button, .zk-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.zk-num::placeholder { color: var(--ink-3); opacity: .7; }
+.zk-num:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(79, 143, 128, .14); }
+.zk-num-sm { width: 78px; }
+.zk-u { font-size: 11.5px; color: var(--ink-3); min-width: 24px; }
+.zk-sel {
+    font: inherit; font-size: 12.5px; padding: 8px 4px; color: var(--ink);
+    background: var(--app-bg); border: 1px solid var(--hair); border-radius: 10px;
+}
+.zk-sel:focus { outline: none; border-color: var(--teal); }
+
+.zk-calc { margin: -3px 0 6px; font-size: 12px; color: var(--teal); text-align: left; min-height: 0; }
+.zk-calc:empty { display: none; }
+.zk-src { margin: 6px 0 2px; font-size: 11.5px; line-height: 1.7; color: var(--ink-3); }
+.zk-link {
+    font: inherit; font-size: 12.5px; font-weight: 700; color: var(--teal);
+    background: none; border: 0; padding: 6px 0 2px; cursor: pointer;
+}
+.zk-link[hidden] { display: none; }
+
+/* نتيجة الحساب */
+.zk-res {
+    background: var(--card); border: 1px solid var(--hair); border-radius: 16px;
+    padding: 12px 14px 14px; margin: 0 0 12px;
+}
+.zk-line { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: 13.5px; color: var(--ink-2); }
+.zk-line > span { flex: 1 1 auto; min-width: 0; }
+.zk-line > b { flex: 0 0 auto; font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.zk-line.zk-net { border-top: 1px solid var(--hair); margin-top: 3px; padding-top: 9px; }
+.zk-line.zk-net > span, .zk-line.zk-net > b { font-size: 15px; font-weight: 700; color: var(--ink); }
+
+.zk-seg { display: flex; gap: 8px; margin: 8px 0 6px; }
+.zk-seg button {
+    flex: 1 1 0; font: inherit; font-size: 12.5px; padding: 8px 4px; cursor: pointer;
+    color: var(--ink-2); background: var(--app-bg);
+    border: 1px solid var(--hair); border-radius: 12px;
+}
+.zk-seg button.on { color: var(--teal); background: var(--teal-soft); border-color: var(--teal); font-weight: 700; }
+
+.zk-out { margin-top: 12px; padding: 14px 12px; border-radius: 14px; background: var(--teal-soft); text-align: center; }
+.zk-out .k { display: block; font-size: 12px; font-weight: 700; color: var(--teal); }
+.zk-out .v { display: block; margin-top: 3px; font-size: 27px; font-weight: 700; line-height: 1.25; color: var(--ink); font-variant-numeric: tabular-nums; }
+.zk-out .d { display: block; margin-top: 6px; font-size: 12px; line-height: 1.7; color: var(--ink-2); }
+.zk-out.none { background: transparent; border: 1px dashed var(--hair); }
+.zk-out.none .v { font-size: 20px; }
+.zk-alt { margin: 10px 2px 0; font-size: 12px; line-height: 1.7; color: var(--ink-3); text-align: center; }
+
+/* الملاحظات أسفل الحاسبة */
+.zk-notes { list-style: none; margin: 4px 2px 12px; padding: 0; }
+.zk-notes li { position: relative; padding-inline-start: 13px; margin-bottom: 5px; font-size: 12px; line-height: 1.8; color: var(--ink-3); }
+.zk-notes li::before { content: '•'; position: absolute; inset-inline-start: 0; color: var(--teal); }
+.zk-foot { margin: 0 2px 8px; font-size: 12px; line-height: 1.8; color: var(--ink-3); }
+.zk-foot-src { font-size: 11.5px; color: var(--ink-3); opacity: .9; }
+
+[data-theme="dark"] .zk-num, [data-theme="dark"] .zk-sel { background: #0f1012; border-color: #2b2d33; color: #f5f2ed; }
+[data-theme="dark"] .zk-num::placeholder { color: #8d8781; }
+[data-theme="dark"] .zk-seg button { background: #0f1012; border-color: #2b2d33; }
+[data-theme="dark"] .zk-seg button.on { background: #14312b; border-color: #8ed3bf; }
+[data-theme="dark"] .zk-out { background: #14312b; }
+[data-theme="dark"] .zk-out.none { background: transparent; }
+[data-theme="dark"] .tool-card { box-shadow: none; }
+
+/* ---------- الشريط السفلي بقى خمس أيتمز: تصغير محسوب عشان الكلام مايتقطعش ---------- */
+.tabbar { padding-inline: 2px; }
+.tab { font-size: 10.5px; gap: 2px; padding: 6px 1px 5px; white-space: nowrap; }
+.tab svg { width: 21px; height: 21px; }
+.tab .tab-ico { width: 34px; height: 24px; border-radius: 8px; }
+@media (min-width: 400px) { .tab { font-size: 11px; } }
+
+/* ---------- اتجاه القبلة ---------- */
+.qb-wrap { text-align: center; }
+.qb-dial { width: min(78vw, 300px); margin: 2px auto 6px; }
+.qb-svg { width: 100%; height: auto; display: block; }
+.qb-ring { fill: var(--card); stroke: var(--hair); stroke-width: 1.5; }
+.qb-tk { stroke: var(--ink-3); stroke-width: 1; opacity: .45; }
+.qb-tk-major { stroke: var(--ink-2); stroke-width: 2; opacity: .75; }
+.qb-lbl { fill: var(--ink-2); font-family: var(--ui); font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+.qb-lbl-n { fill: var(--teal); }
+.qb-arrow { fill: var(--teal); }
+.qb-hub { fill: var(--ink); }
+.qb-deg { margin: 2px 0 0; font-size: 25px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.qb-deg b { color: var(--teal); }
+.qb-sub { margin: 5px 2px 0; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+.qb-sub b { color: var(--ink); }
+.qb-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 14px 0 4px; }
+
+.qb-btn {
+    font: inherit; font-size: 14px; font-weight: 700; padding: 11px 18px; cursor: pointer;
+    color: var(--teal); background: var(--teal-soft); border: 1px solid var(--teal); border-radius: 12px;
+}
+.qb-btn:active { transform: scale(.98); }
+.qb-btn-sm { font-size: 13px; padding: 9px 14px; }
+.qb-btn-ghost { color: var(--ink-2); background: var(--card); border-color: var(--hair); }
+
+.qb-ask-txt { margin: 14px 0 12px; font-size: 14px; line-height: 1.8; }
+.qb-alt { margin-top: 16px; border-top: 1px solid var(--hair); padding-top: 12px; }
+.qb-alt-lbl { margin: 10px 0 6px; font-size: 12.5px; color: var(--ink-3); }
+.qb-alt-row { display: flex; gap: 8px; align-items: center; }
+.qb-city { flex: 1 1 auto; min-width: 0; }
+.qb-coord { flex: 1 1 0; width: auto; min-width: 0; }
+
+[data-theme="dark"] .qb-btn { background: #14312b; border-color: #8ed3bf; color: #8ed3bf; }
+[data-theme="dark"] .qb-btn-ghost { background: #16171a; border-color: #2b2d33; color: #c2bdb6; }
