@@ -32,7 +32,11 @@ body.install-on .app { padding-bottom: calc(152px + env(safe-area-inset-bottom))
 
 /* على الشاشات الجديدة: مفيش بحث ولا فوتر، المحتوى بياخد مكانه */
 body:not([data-tab="home"]) .searchwrap,
-body:not([data-tab="home"]) .foot { display: none; }
+/* السطر بتاع الصدقة الجارية بيظهر تحت في كل الصفحات؛ باقي الفوتر (حصن المسلم
+   وزرار التصفير) بيفضل على الرئيسية بس، عشان شكلها مايتغيرش. */
+body:not([data-tab="home"]) .foot .fh { display: none; }
+body:not([data-tab="home"]) .foot { margin-top: 34px; padding-top: 0; border-top: 0; }
+body:not([data-tab="home"]) .foot .dedication { margin: 0; }
 
 #extra[hidden] { display: none; }
 
@@ -232,6 +236,7 @@ body:not([data-tab="home"]) .foot { display: none; }
 .zk-out .d { display: block; margin-top: 6px; font-size: 12px; line-height: 1.7; color: var(--ink-2); }
 .zk-out.none { background: transparent; border: 1px dashed var(--hair); }
 .zk-out.none .v { font-size: 20px; }
+.zk-price { margin: 10px 2px 0; font-size: 11.5px; line-height: 1.7; color: var(--ink-3); text-align: center; }
 .zk-alt { margin: 10px 2px 0; font-size: 12px; line-height: 1.7; color: var(--ink-3); text-align: center; }
 
 /* الملاحظات أسفل الحاسبة */
