@@ -248,6 +248,12 @@
         /* ---------- routing ---------- */
         function parseHash() {
             var h = (window.location.hash || '').replace(/^#/, '');
+            /* صفحة القبلة اتشالت من التطبيق — أي لينك قديم ليها يفتح الرئيسية، والهاش يتمسح. */
+            if (h === '/qibla' || h.indexOf('/qibla/') === 0) {
+                try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/'); }
+                catch (e) { window.location.hash = '/'; }
+                return '/';
+            }
             return h || '/';
         }
 
@@ -255,7 +261,6 @@
             if (route === '/tasbih') return 'tasbih';
             if (route === '/prayer') return 'prayer';
             if (route === '/zakat') return 'zakat';
-            if (route === '/qibla') return 'qibla';
             return 'home';
         }
 
@@ -289,7 +294,6 @@
             if (route === '/tasbih') return 'المسبحة — أذكار المسلم';
             if (route === '/prayer') return 'مواقيت الصلاة — أذكار المسلم';
             if (route === '/zakat') return 'حاسبة الزكاة — أذكار المسلم';
-            if (route === '/qibla') return 'اتجاه القبلة — أذكار المسلم';
             return 'أذكار المسلم — أذكار وأدعية';
         }
         function trackRoute(route) {
@@ -308,6 +312,8 @@
 
         /* ---------- counts ---------- */
         function key(ch, n) { return ch + ':' + n; }
+        /* نص البطاقة بعد ما العدد يخلص: الإعادة بس من زر «إعادة». */
+        var DONE_HINT = 'تم ✓ — اضغط «إعادة» للبدء من جديد';
         function getCount(ch, n) { return saved.counts[key(ch, n)] || 0; }
 
         /* ---------- sound ---------- */
@@ -361,8 +367,11 @@
         function bump(ch, n, max) {
             var k = key(ch, n);
             var cur = saved.counts[k] || 0;
+            /* خلص العدد: البطاقة بتفضل على «تم ✓» لحد ما المستخدم يدوس «إعادة» بنفسه. */
+            if (cur >= max) return;
             var finished = false;
-            if (cur >= max) { saved.counts[k] = 0; } else { saved.counts[k] = cur + 1; finished = saved.counts[k] >= max; }
+            saved.counts[k] = cur + 1;
+            finished = saved.counts[k] >= max;
             persist();
             var el = root.querySelector('.card[data-key="' + k + '"]');
             if (el) updateCard(el, ch, n, max);
@@ -411,7 +420,7 @@
             var pill = el.querySelector('.pill');
             if (pill) pill.textContent = done ? 'تم ✓' : (getCount(ch, n) + ' من ' + max);
             var hint = el.querySelector('.hint');
-            if (hint) hint.textContent = done ? 'اضغط للتصفير والبدء من جديد' : 'اضغط على البطاقة للعد';
+            if (hint) hint.textContent = done ? DONE_HINT : 'اضغط على البطاقة للعد';
             var bar = el.querySelector('.bar');
             if (bar) bar.setAttribute('aria-label', getCount(ch, n) + ' من ' + max);
         }
@@ -816,6 +825,7 @@
             var html = '<div class="chips">' +
                 chip('/c/27', 'أذكار الصباح', false) +
                 chip('/c/133', 'أذكار المساء', false) +
+                chip('/c/135', 'التحصين', false) +
                 chip('/c/28', 'أذكار النوم', false) +
                 chip('/c/1', 'الاستيقاظ', false) +
                 chip('/favs', 'المفضلة', false) +
@@ -897,16 +907,19 @@
                 var n = getCount(c.id, it.n);
                 var isDone = n >= it.count;
                 var isFav = !!saved.favs[k];
-                html += '<article class="card' + (isDone ? ' done' : '') + '" data-key="' + k + '" data-ch="' + c.id + '" data-n="' + it.n + '" data-max="' + it.count + '" role="button" tabindex="0" aria-label="' + escapeHtml(c.title) + '، اضغط للعد">' +
+                html += '<article class="card' + (isDone ? ' done' : '') + '" data-key="' + k + '" data-ch="' + c.id + '" data-n="' + it.n + '" data-max="' + it.count + '" aria-label="' + escapeHtml(c.title) + '، الذكر رقم ' + it.n + '">' +
                     '<div class="card-top"><span class="card-num">' + it.n + '</span>' +
                     '<button class="card-fav' + (isFav ? ' on' : '') + '" data-act="fav" aria-pressed="' + (isFav ? 'true' : 'false') + '" aria-label="حفظ في المفضلة">' + (isFav ? '★' : '☆') + '</button></div>' +
                     '<p class="dhikr">' + escapeHtml(it.text) + '</p>' +
+                    (it.src ? '<p class="card-src">' + escapeHtml(it.src) + '</p>' : '') +
                     '<div class="card-foot">' +
-                    '<span class="pill">' + (isDone ? 'تم ✓' : (n + ' من ' + it.count)) + '</span>' +
+                    '<button type="button" class="pill card-count" aria-label="العد">' + (isDone ? 'تم ✓' : (n + ' من ' + it.count)) + '</button>' +
                     (it.count > 1 ? '<span class="rep">التكرار: ' + it.count + '</span>' : '') +
-                    '<span class="hint">' + (isDone ? 'اضغط للتصفير والبدء من جديد' : 'اضغط على البطاقة للعد') + '</span>' +
-                    '<button class="card-reset" data-act="reset" aria-label="تصفير هذا الذكر">↺</button>' +
-                    '</div></article>';
+                    '<span class="hint">' + (isDone ? DONE_HINT : 'اضغط على البطاقة للعد') + '</span>' +
+                    '<button class="card-reset" data-act="reset" aria-label="إعادة هذا الذكر">↺ إعادة</button>' +
+                    '</div>' +
+                    '<div class="card-share-row"><button class="card-share" type="button" data-act="share">' + ICON_SHARE + 'شارك الذكر كصورة</button></div>' +
+                    '</article>';
             });
             return html;
         }
@@ -977,7 +990,6 @@
         var TAB_BEADS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="3.8" r="1.5"/><circle cx="17.8" cy="6.2" r="1.5"/><circle cx="20.2" cy="12" r="1.5"/><circle cx="17.8" cy="17.8" r="1.5"/><circle cx="12" cy="20.2" r="1.5"/><circle cx="6.2" cy="17.8" r="1.5"/><circle cx="3.8" cy="12" r="1.5"/><circle cx="6.2" cy="6.2" r="1.5"/></svg>';
         var TAB_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
 
-        var TAB_QIBLA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M15.6 8.4l-1.9 5.3-5.3 1.9 1.9-5.3z"/></svg>';
         var TAB_ZAKAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8 7.5h8"/><path d="M8.2 12h.01M12 12h.01M15.8 12h.01M8.2 15.6h.01M12 15.6h.01M15.8 15.6h.01"/></svg>';
 
         /* ---------- shell ---------- */
@@ -1006,7 +1018,6 @@
                     '<a class="tab" data-tab="home" href="#/" data-route="/"><span class="tab-ico">' + TAB_HOME + '</span>الرئيسية</a>' +
                     '<a class="tab" data-tab="tasbih" href="#/tasbih" data-route="/tasbih"><span class="tab-ico">' + TAB_BEADS + '</span>المسبحة</a>' +
                     '<a class="tab" data-tab="prayer" href="#/prayer" data-route="/prayer"><span class="tab-ico">' + TAB_CLOCK + '</span>المواقيت</a>' +
-                    '<a class="tab" data-tab="qibla" href="#/qibla" data-route="/qibla"><span class="tab-ico">' + TAB_QIBLA + '</span>القبلة</a>' +
                     '<a class="tab" data-tab="zakat" href="#/zakat" data-route="/zakat"><span class="tab-ico">' + TAB_ZAKAT + '</span>الزكاة</a>' +
                 '</nav>' +
                 '<div class="installbar" hidden>' +
@@ -1134,7 +1145,11 @@
                 if (!card) return;
                 var ch = parseInt(card.getAttribute('data-ch'), 10);
                 var n = parseInt(card.getAttribute('data-n'), 10);
-                if (actEl.getAttribute('data-act') === 'fav') {
+                if (actEl.getAttribute('data-act') === 'share') {
+                    var selected = findItem(ch, n);
+                    var chapter = byId[String(ch)];
+                    if (selected && chapter && window.AdhkarShareCard) window.AdhkarShareCard.open(selected, chapter.title, actEl);
+                } else if (actEl.getAttribute('data-act') === 'fav') {
                     var k = key(ch, n);
                     saved.favs[k] = !saved.favs[k];
                     persist();
@@ -1214,15 +1229,6 @@
             }
         }
 
-        function onKeyDown(e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
-            var card = e.target.closest ? e.target.closest('.card') : null;
-            if (!card) return;
-            e.preventDefault();
-            countingQuiet();
-            bump(parseInt(card.getAttribute('data-ch'), 10), parseInt(card.getAttribute('data-n'), 10), parseInt(card.getAttribute('data-max'), 10));
-        }
-
         var searchTimer = null;
         function onInput(e) {
             if (!e.target.classList || !e.target.classList.contains('search')) return;
@@ -1249,7 +1255,6 @@
             updateInstall();
             document.addEventListener('keydown', onDocKey);
             root.addEventListener('click', onClick);
-            root.addEventListener('keydown', onKeyDown);
             root.addEventListener('input', onInput);
             lastY = window.pageYOffset || 0;
             window.addEventListener('scroll', onScroll, { passive: true });
