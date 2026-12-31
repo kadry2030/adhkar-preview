@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '4';
+    var VERSION = '5';
     var SRC = 'adhan.mp3';
     var KEY_AUTO = 'adhkar.adhan.auto';
     var KEY_DONE = 'adhkar.adhan.done';
@@ -284,7 +284,7 @@
             '.adhan-auto{display:inline-flex;align-items:center;gap:6px;margin:11px 0 0;font-size:12.5px;color:var(--ink-2);cursor:pointer}',
             '.adhan-auto input{width:15px;height:15px;accent-color:var(--teal)}',
             '.adhan-note{margin:8px 2px 0;font-size:12px;color:var(--ink-3);line-height:1.75}',
-            '.adhan-pill{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:none;font:inherit;font-size:14px;font-weight:700;color:#fff;background:var(--teal);border:0;border-radius:999px;padding:11px 20px;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}',
+            '.adhan-pill{position:fixed;left:50%;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;display:none;font:inherit;font-size:14px;font-weight:700;color:#fff;background:var(--teal);border:0;border-radius:999px;padding:11px 20px;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}',
             '.adhan-pill.show{display:block}',
             '@media (prefers-reduced-motion: reduce){.adhan-btn.ring{animation:none}}'
         ].join('\n');
