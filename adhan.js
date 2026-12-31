@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '2';
+    var VERSION = '3';
     var SRC = 'adhan.mp3';
     var KEY_AUTO = 'adhkar.adhan.auto';
     var KEY_DONE = 'adhkar.adhan.done';
@@ -29,8 +29,8 @@
     var pill = null;
     var auto = true;
     var want = false;      /* المستخدم طالب تشغيل دلوقتي (بيمنع فتح الصوت الصامت إنه يقفل التشغيل) */
-    var unlocked = false;
     var blocked = false;
+    var failed = false;
     var due = null;        /* { key, name } الصلاة اللي دخل وقتها والصفحة مفتوحة */
     var mounted = false;
 
@@ -121,8 +121,9 @@
         if (p && typeof p.catch === 'function') {
             p.catch(function (err) {
                 want = false;
+                if (btn) btn.setAttribute('data-err', (err && err.name) || 'Error');
                 /* NotAllowedError: المتصفح منع التشغيل من غير لمسة — بنقولها بصراحة. */
-                if (autoStart) blocked = true;
+                if (autoStart) blocked = true; else failed = true;
                 paint();
             });
         }
@@ -132,37 +133,15 @@
     function stop() {
         want = false;
         blocked = false;
+        failed = false;
         if (!audio) { paint(); return; }
         try { audio.pause(); audio.currentTime = 0; } catch (e) {}
         paint();
     }
 
     function toggle() {
-        if (isPlaying()) stop(); else { blocked = false; play(false); }
+        if (isPlaying()) stop(); else { blocked = false; failed = false; play(false); }
     }
-
-    /* فتح قناة الصوت بأول لمسة على الصفحة (بصمت) — عشان التشغيل التلقائي يبقى ممكن بعدين.
-       لو المستخدم دوس «شغّل الأذان» في نفس اللمسة، بنسيب التشغيل شغّال ومبنقفلوش. */
-    function unlock() {
-        if (unlocked) return;
-        unlocked = true;
-        var a = ensureAudio();
-        if (!a) return;
-        a.muted = true;
-        var p = a.play();
-        function back() {
-            if (want) { a.muted = false; return; }
-            try { a.pause(); a.currentTime = 0; } catch (e) {}
-            a.muted = false;
-            paint();
-        }
-        if (p && typeof p.then === 'function') p.then(back).catch(function () { a.muted = false; });
-        else back();
-    }
-
-    ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
-        document.addEventListener(ev, unlock, { once: true, passive: true });
-    });
 
     /* ---------- واجهة ---------- */
 
@@ -221,7 +200,7 @@
                 btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
             }
             btn.classList.toggle('on', playing);
-            btn.classList.toggle('ring', !playing && blocked);
+            btn.classList.toggle('ring', !playing && (blocked || failed));
         }
         if (note) {
             var text;
@@ -229,6 +208,8 @@
                 text = due ? 'بيتشغّل أذان ' + due.name + '.' : 'الأذان شغّال.';
             } else if (due && blocked) {
                 text = 'حان وقت صلاة ' + due.name + ' — المتصفح منع التشغيل التلقائي، دوس «شغّل الأذان».';
+            } else if (failed) {
+                text = 'المتصفح رفض التشغيل — دوس «شغّل الأذان» تاني.';
             } else if (due) {
                 text = 'حان وقت صلاة ' + due.name + '. دوس «شغّل الأذان».';
             } else {
@@ -285,7 +266,7 @@
             }
         }
         /* وقت الصلاة عدّى من غير ما الصفحة تتفتح: بنشيل حالة «حان الوقت» القديمة. */
-        if (due && !live) { due = null; blocked = false; paint(); }
+        if (due && !live) { due = null; blocked = false; failed = false; paint(); }
     }
 
     function boot() {
