@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '5';
+    var VERSION = '6';
     var SRC = 'adhan.mp3';
     var KEY_AUTO = 'adhkar.adhan.auto';
     var KEY_DONE = 'adhkar.adhan.done';
@@ -225,7 +225,8 @@
 
     function mount() {
         var body = document.getElementById('pray-body');
-        var on = !!body;
+        /* الشاشات التانية بتخفي #extra مش بتشيله، فبنشوف الشاشة ظاهرة ولا لأ. */
+        var on = !!(body && body.getClientRects().length);
         mounted = on;
         if (!on) {
             if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
