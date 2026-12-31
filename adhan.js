@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '3';
+    var VERSION = '4';
     var SRC = 'adhan.mp3';
     var KEY_AUTO = 'adhkar.adhan.auto';
     var KEY_DONE = 'adhkar.adhan.done';
@@ -229,7 +229,8 @@
         mounted = on;
         if (!on) {
             if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
-            if (pill) pill.classList.remove('show');
+            /* برّه شاشة المواقيت: الزرار العائم بيفضل ظاهر لو الأذان شغّال. */
+            paint();
             return;
         }
         if (!panel) panel = buildPanel();
