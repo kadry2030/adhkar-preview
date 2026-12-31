@@ -3,7 +3,7 @@
    Bump CACHE_VERSION whenever the files change; old caches are deleted on activate. */
 'use strict';
 
-var CACHE_VERSION = 'v33';
+var CACHE_VERSION = 'v34';
 var CACHE = 'adhkar-almuslim-' + CACHE_VERSION;
 var BASE = self.registration.scope;
 var INDEX = BASE + 'index.html';
@@ -18,6 +18,8 @@ var SHELL = [
     './share-noto-naskh.woff2',
     './share-noto-kufi.woff2',
     './extras.js',
+    './adhan.js',
+    './adhan.mp3',
     './notify.js',
     './data.js',
     './tap.wav',
@@ -120,3 +122,4 @@ self.addEventListener('fetch', function (event) {
         }
     })());
 });
+
