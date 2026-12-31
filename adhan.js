@@ -6,6 +6,7 @@
 (function () {
     'use strict';
 
+    var VERSION = '2';
     var SRC = 'adhan.mp3';
     var KEY_AUTO = 'adhkar.adhan.auto';
     var KEY_DONE = 'adhkar.adhan.done';
@@ -24,13 +25,13 @@
     var audio = null;
     var panel = null;
     var btn = null;
-    var autoBox = null;
     var note = null;
     var pill = null;
     var auto = true;
+    var want = false;      /* المستخدم طالب تشغيل دلوقتي (بيمنع فتح الصوت الصامت إنه يقفل التشغيل) */
     var unlocked = false;
     var blocked = false;
-    var due = null;      /* { key, name } آخر صلاة دخل وقتها والصفحة مفتوحة */
+    var due = null;        /* { key, name } الصلاة اللي دخل وقتها والصفحة مفتوحة */
     var mounted = false;
 
     function lsGet(k, d) {
@@ -95,9 +96,15 @@
         audio.volume = 0.95;
         audio.addEventListener('play', paint);
         audio.addEventListener('pause', paint);
-        audio.addEventListener('ended', function () { try { audio.currentTime = 0; } catch (e) {} paint(); });
+        audio.addEventListener('ended', function () {
+            want = false;
+            try { audio.currentTime = 0; } catch (e) {}
+            paint();
+        });
         audio.addEventListener('error', function () {
+            want = false;
             setNote('مش قادر أحمّل ملف الأذان — اتأكد من النت أو حدّث الصفحة.');
+            paint();
         });
         return audio;
     }
@@ -107,11 +114,13 @@
     function play(autoStart) {
         var a = ensureAudio();
         if (!a) { setNote('المتصفح ده مش بيدعم تشغيل الصوت.'); return; }
+        want = true;
         a.muted = false;
-        try { if (a.ended || a.currentTime >= (a.duration || 0)) a.currentTime = 0; } catch (e) {}
+        try { if (a.ended || (a.duration && a.currentTime >= a.duration)) a.currentTime = 0; } catch (e) {}
         var p = a.play();
         if (p && typeof p.catch === 'function') {
             p.catch(function (err) {
+                want = false;
                 /* NotAllowedError: المتصفح منع التشغيل من غير لمسة — بنقولها بصراحة. */
                 if (autoStart) blocked = true;
                 paint();
@@ -121,9 +130,10 @@
     }
 
     function stop() {
-        if (!audio) return;
-        try { audio.pause(); audio.currentTime = 0; } catch (e) {}
+        want = false;
         blocked = false;
+        if (!audio) { paint(); return; }
+        try { audio.pause(); audio.currentTime = 0; } catch (e) {}
         paint();
     }
 
@@ -131,20 +141,22 @@
         if (isPlaying()) stop(); else { blocked = false; play(false); }
     }
 
-    /* فتح قناة الصوت بأول لمسة على الصفحة (بصمت) — عشان التشغيل التلقائي يبقى ممكن بعدين. */
+    /* فتح قناة الصوت بأول لمسة على الصفحة (بصمت) — عشان التشغيل التلقائي يبقى ممكن بعدين.
+       لو المستخدم دوس «شغّل الأذان» في نفس اللمسة، بنسيب التشغيل شغّال ومبنقفلوش. */
     function unlock() {
         if (unlocked) return;
         unlocked = true;
         var a = ensureAudio();
         if (!a) return;
-        var wasMuted = a.muted;
         a.muted = true;
         var p = a.play();
         function back() {
+            if (want) { a.muted = false; return; }
             try { a.pause(); a.currentTime = 0; } catch (e) {}
-            a.muted = wasMuted;
+            a.muted = false;
+            paint();
         }
-        if (p && typeof p.then === 'function') p.then(back).catch(function () { a.muted = wasMuted; });
+        if (p && typeof p.then === 'function') p.then(back).catch(function () { a.muted = false; });
         else back();
     }
 
@@ -159,13 +171,14 @@
     function buildPanel() {
         var box = document.createElement('div');
         box.className = 'adhan-box';
+        box.setAttribute('data-adhan', VERSION);
 
         btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'adhan-btn';
         btn.addEventListener('click', toggle);
 
-        autoBox = document.createElement('label');
+        var autoBox = document.createElement('label');
         autoBox.className = 'adhan-auto';
         var cb = document.createElement('input');
         cb.type = 'checkbox';
@@ -202,9 +215,8 @@
         var playing = isPlaying();
         if (btn) {
             var label = playing ? 'أوقف الأذان' : 'شغّل الأذان';
-            var icon = playing ? ICON_STOP : ICON_PLAY;
             if (btn.getAttribute('data-state') !== label) {
-                btn.innerHTML = icon + '<span>' + label + '</span>';
+                btn.innerHTML = (playing ? ICON_STOP : ICON_PLAY) + '<span>' + label + '</span>';
                 btn.setAttribute('data-state', label);
                 btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
             }
@@ -215,8 +227,10 @@
             var text;
             if (playing) {
                 text = due ? 'بيتشغّل أذان ' + due.name + '.' : 'الأذان شغّال.';
-            } else if (blocked && due) {
+            } else if (due && blocked) {
                 text = 'حان وقت صلاة ' + due.name + ' — المتصفح منع التشغيل التلقائي، دوس «شغّل الأذان».';
+            } else if (due) {
+                text = 'حان وقت صلاة ' + due.name + '. دوس «شغّل الأذان».';
             } else {
                 var np = nextOne(cairoNow());
                 text = np
@@ -225,14 +239,13 @@
             }
             if (note.textContent !== text) note.textContent = text;
         }
-        var p = ensurePill();
-        p.classList.toggle('show', playing && !mounted);
+        ensurePill().classList.toggle('show', playing && !mounted);
     }
 
     function mount() {
         var body = document.getElementById('pray-body');
         var on = !!body;
-        if (on !== mounted) { mounted = on; }
+        mounted = on;
         if (!on) {
             if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
             if (pill) pill.classList.remove('show');
@@ -252,28 +265,33 @@
         var t = todayTimes(now);
         if (!t) return;
         var stamp = now.y + '-' + now.m + '-' + now.d;
+        var live = null;
         for (var i = 0; i < PRAYERS.length; i++) {
             var key = PRAYERS[i][0];
             var at = t[key];
             if (at == null) continue;
             var start = at * 60;
             if (now.secs >= start && now.secs < start + DUE_WINDOW) {
+                live = { key: key, name: PRAYERS[i][1] };
                 var id = stamp + '|' + key;
                 if (lsGet(KEY_DONE, '') !== id) {
                     lsSet(KEY_DONE, id);
-                    due = { key: key, name: PRAYERS[i][1] };
+                    due = live;
                     blocked = false;
                     if (auto) play(true);
                     paint();
                 }
-                return;
+                break;
             }
         }
+        /* وقت الصلاة عدّى من غير ما الصفحة تتفتح: بنشيل حالة «حان الوقت» القديمة. */
+        if (due && !live) { due = null; blocked = false; paint(); }
     }
 
     function boot() {
         auto = lsGet(KEY_AUTO, true) !== false;
         var style = document.createElement('style');
+        style.setAttribute('data-adhan-style', VERSION);
         style.textContent = [
             '.adhan-box{margin:14px 0 0;padding:14px 14px 12px;border:1px solid var(--hair);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow);text-align:center}',
             '.adhan-btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:15px;font-weight:700;color:#fff;background:var(--teal);border:0;border-radius:999px;padding:11px 22px;cursor:pointer}',
